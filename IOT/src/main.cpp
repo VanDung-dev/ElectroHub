@@ -2,6 +2,8 @@
 #include <Wire.h>
 #include <VL53L1X.h>
 
+#include "ble_telemetry.h"
+
 // =====================================================
 // ESP32-S3 + VL53L1X + 2 VIBRATION MOTORS
 // + PASSIVE BUZZER + 1 PUSH BUTTON
@@ -42,7 +44,7 @@ const uint8_t MOTOR_CHANNEL = 0;
 const uint8_t BUZZER_CHANNEL = 4;
 
 const uint32_t SENSOR_PERIOD_MS = 60;
-const uint32_t SERIAL_PERIOD_MS = 250;
+const uint32_t REPORT_PERIOD_MS = 250;
 const uint32_t DEBOUNCE_MS      = 40;
 const uint32_t SENSOR_TIMEOUT_MS = 500;
 const uint8_t  MAX_BAD_READS    = 4;  // loi lien tiep bao nhieu lan moi coi la mat vat
@@ -61,7 +63,7 @@ uint8_t badReads = 0;
 
 uint32_t lastSensorMs = 0;
 uint32_t lastDataMs = 0;
-uint32_t lastSerialMs = 0;
+uint32_t lastReportMs = 0;
 uint32_t lastBeepMs = 0;
 uint32_t beepStartedMs = 0;
 uint32_t lastButtonChangeMs = 0;
@@ -342,17 +344,18 @@ void setup() {
     Serial.println("Check VIN, GND, SDA GPIO8, SCL GPIO9.");
     sensorReady = false;
     stopAlarm();
-    return;
+  } else {
+    sensor.setDistanceMode(VL53L1X::Long);
+    sensor.setMeasurementTimingBudget(50000);
+    sensor.startContinuous(60);
+
+    lastDataMs = millis();
+    sensorReady = true;
+    Serial.println("VL53L1X: OK");
+    Serial.println("System ready.");
   }
 
-  sensor.setDistanceMode(VL53L1X::Long);
-  sensor.setMeasurementTimingBudget(50000);
-  sensor.startContinuous(60);
-
-  lastDataMs = millis();
-  sensorReady = true;
-  Serial.println("VL53L1X: OK");
-  Serial.println("System ready.");
+  beginBleTelemetry();
 }
 
 // -----------------------------------------------------
@@ -361,15 +364,11 @@ void setup() {
 void loop() {
   handleButton();
 
-  if (!sensorReady) {
-    stopAlarm();
-    delay(10);
-    return;
+  if (sensorReady) {
+    readDistance();
   }
 
-  readDistance();
-
-  if (systemEnabled && distanceCm >= 0) {
+  if (sensorReady && systemEnabled && distanceCm >= 0) {
     updateAlarm(distanceCm);
   } else {
     stopAlarm();
@@ -378,23 +377,28 @@ void loop() {
 
   uint32_t now = millis();
 
-  if (now - lastSerialMs >= SERIAL_PERIOD_MS) {
-    lastSerialMs = now;
+  if (now - lastReportMs >= REPORT_PERIOD_MS) {
+    lastReportMs = now;
 
-    Serial.printf("System: %s | ", systemEnabled ? "ON" : "OFF");
+    int zone = getZone(distanceCm);
+    uint8_t power = systemEnabled ? getMotorPower(distanceCm) : 0;
+    publishBleTelemetry(distanceCm, systemEnabled, sensorReady, zone, power);
 
-    if (distanceCm < 0) {
-      Serial.println("Distance invalid / no target");
-    } else {
-      int zone = getZone(distanceCm);
-      uint8_t power = systemEnabled ? getMotorPower(distanceCm) : 0;
+    if (sensorReady) {
+      Serial.printf("System: %s | ", systemEnabled ? "ON" : "OFF");
 
-      Serial.printf(
-          "Distance: %.1f cm | Zone: %d | Motor PWM: %u\n",
-          distanceCm, zone, power
-      );
+      if (distanceCm < 0) {
+        Serial.println("Distance invalid / no target");
+      } else {
+        Serial.printf(
+            "Distance: %.1f cm | Zone: %d | Motor PWM: %u\n",
+            distanceCm, zone, power
+        );
+      }
     }
   }
+
+  if (!sensorReady) delay(10);
 }
 
 /*

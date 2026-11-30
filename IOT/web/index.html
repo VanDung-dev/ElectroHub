@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đo khoảng cách · ESP32-S3</title>
+  <script src="app.js" defer></script>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Avenir Next", "Trebuchet MS", sans-serif;
+      background: #eef1ed;
+      color: #1f342b;
+    }
+
+    body {
+      margin: 0;
+      padding: clamp(1rem, 5vw, 4rem);
+    }
+
+    main {
+      max-width: 36rem;
+      margin-inline: auto;
+    }
+
+    h1 {
+      margin: 0 0 1rem;
+      font-size: clamp(1.55rem, 5vw, 2.35rem);
+    }
+
+    button {
+      padding: .7rem 1rem;
+      border: 0;
+      border-radius: .35rem;
+      background: #255442;
+      color: #fff;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .6;
+      cursor: default;
+    }
+
+    #connection-status {
+      margin: .75rem 0 1.5rem;
+      min-height: 1.5em;
+    }
+
+    dl {
+      margin: 0;
+      border-top: 3px solid #255442;
+      background: #f9faf7;
+    }
+
+    dl > div {
+      display: flex;
+      justify-content: space-between;
+      gap: .65rem 1rem;
+      flex-wrap: wrap;
+      padding: .8rem 1rem;
+      border-bottom: 1px solid #d6ded5;
+    }
+
+    dl > div:first-child {
+      display: block;
+      padding-block: 1.05rem;
+    }
+
+    dd {
+      margin: 0;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #distance {
+      margin-top: .25rem;
+      font-size: clamp(1.55rem, 6vw, 2.9rem);
+      line-height: 1.2;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Đo khoảng cách · ESP32-S3</h1>
+    <button id="connect" type="button">Kết nối Bluetooth</button>
+    <p id="connection-status" role="status">Chưa kết nối.</p>
+
+    <dl>
+      <div><dt>Khoảng cách</dt><dd id="distance">—</dd></div>
+      <div><dt>Hệ thống cảnh báo</dt><dd id="system">—</dd></div>
+      <div><dt>Cảm biến VL53L1X</dt><dd id="sensor">—</dd></div>
+      <div><dt>Vùng khoảng cách</dt><dd id="zone">—</dd></div>
+      <div><dt>Mức rung (PWM)</dt><dd id="motor">—</dd></div>
+    </dl>
+  </main>
+</body>
+</html>
