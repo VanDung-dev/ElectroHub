@@ -117,6 +117,17 @@
       font: inherit;
     }
 
+    #relay-code {
+      box-sizing: border-box;
+      display: block;
+      width: min(100%, 24rem);
+      margin: .35rem 0 .75rem;
+      padding: .5rem;
+      border: 1px solid #64736b;
+      border-radius: .25rem;
+      font: inherit;
+    }
+
     fieldset button {
       justify-self: start;
       margin-top: .35rem;
@@ -130,8 +141,14 @@
 <body>
   <main>
     <h1>Đo khoảng cách · ESP32-S3</h1>
+    <div id="phone-relay" hidden>
+      <label for="relay-code">Mã gửi dữ liệu từ Terminal trên Mac</label>
+      <input id="relay-code" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <p id="relay-status" role="status">Chưa gửi dữ liệu.</p>
+    </div>
     <button id="connect" type="button">Kết nối Bluetooth</button>
     <p id="connection-status" role="status">Chưa kết nối.</p>
+    <p id="phone-relay-link" hidden><a href="/?relay=iphone">Trang gửi số đo trên iPhone</a></p>
 
     <section aria-labelledby="status-heading">
       <h2 id="status-heading">Trạng thái hệ thống</h2>
@@ -147,7 +164,7 @@
       </dl>
     </section>
 
-    <section aria-labelledby="settings-heading">
+    <section id="distance-settings" aria-labelledby="settings-heading">
       <h2 id="settings-heading">Ngưỡng khoảng cách</h2>
       <p id="settings-help">Khi lưu, ESP32 khởi động lại và cảnh báo trở về trạng thái tắt.</p>
       <form id="settings-form" aria-describedby="settings-help">

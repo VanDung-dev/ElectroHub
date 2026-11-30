@@ -4,9 +4,16 @@ const SERVICE_UUID = "5373be34-d9fa-4974-b0fc-70564db1a5d4";
 const TELEMETRY_UUID = "df2e911c-a4c4-4f93-8abd-a5a0a0f1bd63";
 const SETTINGS_UUID = "a2fcb908-f39e-434b-9607-6d778b2d53e2";
 const NO_DISTANCE = 0xffff;
+const fromIPhone = window.location.pathname === "/iphone";
+const relayFromIPhone = !fromIPhone && new URLSearchParams(window.location.search).get("relay") === "iphone";
+const connectLabel = relayFromIPhone ? "Kết nối ESP32 và gửi về Mac" : "Kết nối Bluetooth";
+const relayCodePattern = /^[A-Za-z0-9_-]{32}$/;
 
 const connectButton = document.querySelector("#connect");
 const connectionStatus = document.querySelector("#connection-status");
+const settingsSection = document.querySelector("#distance-settings");
+const relayCode = document.querySelector("#relay-code");
+const relayStatus = document.querySelector("#relay-status");
 const distance = document.querySelector("#distance");
 const system = document.querySelector("#system");
 const sensor = document.querySelector("#sensor");
@@ -28,12 +35,61 @@ const cmFormatter = new Intl.NumberFormat("vi-VN", {
 let device = null;
 let telemetry = null;
 let settings = null;
+let relayUpload = null;
+let rejectedRelayCode = "";
 let activeThresholds = defaultThresholds;
 let restartAccepted = false;
 let restartTimeout;
 
 function updateReadings(event) {
   const packet = event.target.value;
+  renderReadings(packet);
+  if (relayFromIPhone && packet.byteLength === 5) sendReadingToMac(packet);
+}
+
+async function sendReadingToMac(packet) {
+  const code = relayCode.value.trim();
+  if (relayUpload || code === rejectedRelayCode || !relayCodePattern.test(code)) return;
+
+  const upload = new AbortController();
+  relayUpload = upload;
+  const timeout = setTimeout(() => upload.abort(), 3000);
+  let status;
+
+  try {
+    const response = await fetch("/api/telemetry", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${code}`,
+        "Content-Type": "application/octet-stream",
+      },
+      body: packet,
+      signal: upload.signal,
+    });
+    if (relayUpload !== upload) return;
+
+    if (response.status === 401) {
+      rejectedRelayCode = code;
+      relayCode.disabled = false;
+      status = "Mã sai hoặc đã hết phiên. Nhập mã hiện tại từ Terminal trên Mac.";
+    } else if (response.status === 204) {
+      relayCode.disabled = true;
+      status = "Mac đang nhận dữ liệu.";
+    } else {
+      status = `Bộ nhận trên Mac trả lỗi HTTP ${response.status}.`;
+    }
+  } catch (error) {
+    status = "Chưa gửi được dữ liệu. Kiểm tra Tailscale và bộ nhận trên Mac.";
+  } finally {
+    clearTimeout(timeout);
+    if (relayUpload === upload) {
+      relayUpload = null;
+      if (relayStatus.textContent !== status) relayStatus.textContent = status;
+    }
+  }
+}
+
+function renderReadings(packet) {
   if (packet.byteLength !== 5) return;
 
   const distanceMm = packet.getUint16(0, true);
@@ -43,7 +99,7 @@ function updateReadings(event) {
   const validReading = receiving && (flags & 0x40) !== 0;
   const motorPower = packet.getUint8(4);
   const [farCm, midCm, , nearCm] = activeThresholds;
-  const zoneLabels = [
+  const zoneLabels = (fromIPhone || relayFromIPhone) ? ["Xa", "Bíp chậm", "Bíp nhanh", "Cảnh báo liên tục"] : [
     `Từ ${farCm} cm`,
     `${midCm} đến dưới ${farCm} cm`,
     `Trên ${nearCm} đến dưới ${midCm} cm`,
@@ -76,6 +132,12 @@ function updateReadings(event) {
   }
 }
 
+function clearReadings() {
+  for (const reading of [distance, system, sensor, zone, motor, motorOutput, buzzerOutput, buttonStatus]) {
+    reading.textContent = "—";
+  }
+}
+
 function clearConnection() {
   telemetry?.removeEventListener("characteristicvaluechanged", updateReadings);
   telemetry = null;
@@ -83,6 +145,14 @@ function clearConnection() {
   activeThresholds = defaultThresholds;
   settingsFields.disabled = true;
   settingsForm.reset();
+
+  relayUpload?.abort();
+  relayUpload = null;
+  rejectedRelayCode = "";
+  if (relayFromIPhone) {
+    relayCode.disabled = false;
+    relayStatus.textContent = "Chưa gửi dữ liệu.";
+  }
 
   clearTimeout(restartTimeout);
   restartAccepted = false;
@@ -93,10 +163,8 @@ function clearConnection() {
     device = null;
   }
 
-  for (const reading of [distance, system, sensor, zone, motor, motorOutput, buzzerOutput, buttonStatus]) {
-    reading.textContent = "—";
-  }
-  connectButton.textContent = "Kết nối Bluetooth";
+  clearReadings();
+  connectButton.textContent = connectLabel;
 }
 
 function handleDisconnect() {
@@ -132,6 +200,15 @@ async function loadSettings(service) {
 }
 
 async function connect() {
+  if (relayFromIPhone) {
+    if (!relayCodePattern.test(relayCode.value.trim())) {
+      relayStatus.textContent = "Nhập mã gửi dữ liệu 32 ký tự từ Terminal trên Mac.";
+      relayCode.focus();
+      return;
+    }
+    relayCode.disabled = true;
+  }
+
   connectButton.disabled = true;
   connectionStatus.textContent = "Chọn ESP32-S3 trong danh sách Bluetooth.";
   let selectedDevice;
@@ -146,8 +223,9 @@ async function connect() {
 
     const server = await device.gatt.connect();
     const service = await server.getPrimaryService(SERVICE_UUID);
-    await loadSettings(service);
+    if (!relayFromIPhone) await loadSettings(service);
     telemetry = await service.getCharacteristic(TELEMETRY_UUID);
+    if (relayFromIPhone) relayStatus.textContent = "Đang chờ gói đo từ ESP32-S3…";
     telemetry.addEventListener("characteristicvaluechanged", updateReadings);
     await telemetry.startNotifications();
     if (!server.connected) throw new Error("GATT disconnected");
@@ -228,10 +306,47 @@ settingsForm.addEventListener("submit", async (event) => {
   }
 });
 
-if (!window.isSecureContext || !navigator.bluetooth) {
+async function refreshPhoneReadings() {
+  let status;
+  try {
+    const response = await fetch("/api/telemetry", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(2500),
+    });
+    if (response.status === 204) {
+      clearReadings();
+      status = "Chưa có dữ liệu mới từ iPhone.";
+    } else if (response.ok) {
+      renderReadings(new DataView(await response.arrayBuffer()));
+      status = "Đang nhận dữ liệu từ iPhone.";
+    } else {
+      throw new Error("Bộ nhận trả về lỗi");
+    }
+  } catch (error) {
+    clearReadings();
+    status = "Mất kết nối với bộ nhận trên Mac.";
+  }
+  if (connectionStatus.textContent !== status) connectionStatus.textContent = status;
+  setTimeout(refreshPhoneReadings, 500);
+}
+
+if (relayFromIPhone) {
+  document.querySelector("#phone-relay").hidden = false;
+  settingsSection.hidden = true;
+  connectButton.textContent = connectLabel;
+}
+
+if (fromIPhone) {
+  connectButton.hidden = true;
+  settingsSection.hidden = true;
+  document.querySelector("#phone-relay-link").hidden = false;
+  connectionStatus.textContent = "Đang chờ dữ liệu từ iPhone…";
+  refreshPhoneReadings();
+} else if (!window.isSecureContext || !navigator.bluetooth) {
   connectButton.disabled = true;
-  connectionStatus.textContent =
-    "Mở trang trên Chrome có hỗ trợ Web Bluetooth qua localhost hoặc HTTPS.";
+  connectionStatus.textContent = relayFromIPhone
+    ? "Mở trang HTTPS này trong Bluefy trên iPhone để kết nối Bluetooth."
+    : "Mở trang trên Chrome có hỗ trợ Web Bluetooth qua localhost hoặc HTTPS.";
 } else {
   connectButton.addEventListener("click", () => {
     if (device?.gatt.connected) {
