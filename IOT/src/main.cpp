@@ -16,6 +16,7 @@
 // Nhan nut 1 lan: BAT he thong
 // Nhan nut lan nua: TAT he thong
 //
+// Nguong mac dinh, co the thay doi qua BLE:
 // >= 200 cm : tat motor, tat loa
 // 150-<200  : chi keu, bip cham
 // 100-<150  : chi keu, bip nhanh dan
@@ -29,10 +30,7 @@
 #define BUZZER_PIN    5
 #define BUTTON_PIN    7
 
-const float FAR_CM        = 200.0f;
-const float MID_CM        = 150.0f;
-const float NEAR_CM       = 50.0f;
-const float VIBE_START_CM = 100.0f;  // tu khoang nay tro lai moi rung
+DistanceSettings distanceSettings;
 
 const uint8_t MOTOR_MIN_POWER = 140; // luc rung thap nhat (de motor chac chan quay)
 
@@ -63,6 +61,7 @@ uint8_t badReads = 0;
 
 uint32_t lastSensorMs = 0;
 uint32_t lastDataMs = 0;
+uint32_t lastFrameMs = 0;
 uint32_t lastReportMs = 0;
 uint32_t lastBeepMs = 0;
 uint32_t beepStartedMs = 0;
@@ -71,6 +70,8 @@ uint32_t lastButtonChangeMs = 0;
 bool beepOn = false;
 bool buttonLastReading = HIGH;
 bool buttonStableState = HIGH;
+bool buttonChecked = false;
+bool lastRangeValid = false;
 
 int currentZone = -99;
 
@@ -173,6 +174,7 @@ void handleButton() {
 
       // Chi xu ly luc vua nhan nut
       if (buttonStableState == LOW) {
+        buttonChecked = true;
         systemEnabled = !systemEnabled;
 
         if (systemEnabled) {
@@ -194,20 +196,21 @@ void handleButton() {
 // -----------------------------------------------------
 int getZone(float cm) {
   if (cm < 0) return -1;
-  if (cm >= FAR_CM) return 0;
-  if (cm <= NEAR_CM) return 3;
-  if (cm >= MID_CM) return 1;
+  if (cm >= distanceSettings.farCm) return 0;
+  if (cm <= distanceSettings.nearCm) return 3;
+  if (cm >= distanceSettings.midCm) return 1;
   return 2;
 }
 
 // -----------------------------------------------------
-// Motor power: chi rung khi cm <= VIBE_START_CM
+// Motor power: chi rung khi cm <= nguong bat dau rung
 // -----------------------------------------------------
 uint8_t getMotorPower(float cm) {
-  if (cm < 0 || cm > VIBE_START_CM) return 0;
-  if (cm <= NEAR_CM) return 255;
+  if (cm < 0 || cm > distanceSettings.vibrationCm) return 0;
+  if (cm <= distanceSettings.nearCm) return 255;
 
-  float r = (VIBE_START_CM - cm) / (VIBE_START_CM - NEAR_CM);
+  float r = (distanceSettings.vibrationCm - cm) /
+            (distanceSettings.vibrationCm - distanceSettings.nearCm);
   r = constrain(r, 0.0f, 1.0f);
   return (uint8_t)(MOTOR_MIN_POWER + r * (255 - MOTOR_MIN_POWER));
 }
@@ -231,20 +234,21 @@ void updateAlarm(float cm) {
   uint32_t beepFrequency = 2000;
 
   if (zone == 1) {
-    // 150 den duoi 200 cm
+    // Trong vung canh bao cham.
     beepInterval = 900;
     beepDuration = 100;
     beepFrequency = 1800;
   } else if (zone == 2) {
-    // 50 den duoi 150 cm
-    float ratio = (MID_CM - cm) / (MID_CM - NEAR_CM);
+    // Tang nhip khi tien gan nguong canh bao lien tuc.
+    float ratio = (distanceSettings.midCm - cm) /
+                  (distanceSettings.midCm - distanceSettings.nearCm);
     ratio = constrain(ratio, 0.0f, 1.0f);
 
     beepInterval = (uint32_t)(600.0f - ratio * 450.0f);
     beepDuration = 80;
     beepFrequency = (uint32_t)(1800.0f + ratio * 700.0f);
   } else {
-    // 50 cm tro lai: keu lien tuc + rung max
+    // Trong vung canh bao lien tuc.
     setMotors(255);
     if (zone != currentZone) buzzerTone(2500);  // chi goi 1 lan
     beepOn = true;
@@ -285,13 +289,16 @@ void readDistance() {
 
   if (now - lastSensorMs < SENSOR_PERIOD_MS) return;
 
-  if (sensor.dataReady()) {
+  if (sensor.dataReady() && sensor.last_status == 0) {
     lastSensorMs = now;
     lastDataMs = now;
 
     uint16_t distanceMm = sensor.read(false);
 
-    if (sensor.ranging_data.range_status != 0) {
+    const bool received = sensor.last_status == 0;
+    if (received) lastFrameMs = now;
+    lastRangeValid = received && sensor.ranging_data.range_status == VL53L1X::RangeValid;
+    if (!lastRangeValid) {
       if (badReads < 255) badReads++;
     } else {
       badReads = 0;
@@ -332,6 +339,8 @@ void setup() {
 
   stopAlarm();
 
+  distanceSettings = loadDistanceSettings();
+
   Serial.printf("Motor output (GPIO 4, both modules): %s\n", motorReady ? "OK" : "FAIL");
   Serial.printf("Buzzer : %s\n", buzzerReady ? "OK" : "FAIL");
   Serial.println("Button: GPIO 7");
@@ -355,13 +364,18 @@ void setup() {
     Serial.println("System ready.");
   }
 
-  beginBleTelemetry();
+  beginBleTelemetry(distanceSettings);
 }
 
 // -----------------------------------------------------
 // Main loop
 // -----------------------------------------------------
 void loop() {
+  if (bleRestartDue(millis())) {
+    stopAlarm();
+    ESP.restart();
+  }
+
   handleButton();
 
   if (sensorReady) {
@@ -382,7 +396,16 @@ void loop() {
 
     int zone = getZone(distanceCm);
     uint8_t power = systemEnabled ? getMotorPower(distanceCm) : 0;
-    publishBleTelemetry(distanceCm, systemEnabled, sensorReady, zone, power);
+    const TelemetryStatus status{
+        systemEnabled,
+        sensorReady,
+        motorReady,
+        buzzerReady,
+        buttonChecked,
+        sensorReady && lastFrameMs != 0 && now - lastFrameMs <= SENSOR_TIMEOUT_MS,
+        lastRangeValid,
+    };
+    publishBleTelemetry(distanceCm, zone, motorReady ? power : 0, status);
 
     if (sensorReady) {
       Serial.printf("System: %s | ", systemEnabled ? "ON" : "OFF");
