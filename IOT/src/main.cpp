@@ -7,8 +7,7 @@
 // + PASSIVE BUZZER + 1 PUSH BUTTON
 //
 // VL53L1X: SDA GPIO 8, SCL GPIO 9
-// Motor 1: GPIO 4
-// Motor 2: GPIO 6
+// Both vibration motor modules share GPIO 4 (same PWM signal)
 // Passive buzzer: GPIO 5
 // Push button: GPIO 7 <-> GND
 //
@@ -24,8 +23,7 @@
 
 #define SDA_PIN       8
 #define SCL_PIN       9
-#define MOTOR1_PIN    4
-#define MOTOR2_PIN    6
+#define MOTOR_PIN     4
 #define BUZZER_PIN    5
 #define BUTTON_PIN    7
 
@@ -40,8 +38,7 @@ const uint32_t MOTOR_FREQ = 20000;
 const uint8_t  PWM_BITS   = 8;
 
 // Core 2.x: kenh 0/1 chung timer, 2/3 chung timer, 4/5 chung timer
-const uint8_t MOTOR1_CHANNEL = 0;
-const uint8_t MOTOR2_CHANNEL = 2;
+const uint8_t MOTOR_CHANNEL = 0;
 const uint8_t BUZZER_CHANNEL = 4;
 
 const uint32_t SENSOR_PERIOD_MS = 60;
@@ -53,8 +50,7 @@ const uint8_t  MAX_BAD_READS    = 4;  // loi lien tiep bao nhieu lan moi coi la 
 VL53L1X sensor;
 
 bool sensorReady = false;
-bool motor1Ready = false;
-bool motor2Ready = false;
+bool motorReady = false;
 bool buzzerReady = false;
 
 // He thong mac dinh TAT, nhan nut de BAT
@@ -144,12 +140,8 @@ void buzzerOff() {
 // Control both vibration motors
 // -----------------------------------------------------
 void setMotors(uint8_t power) {
-  if (motor1Ready) {
-    writeMotorPWM(MOTOR1_PIN, MOTOR1_CHANNEL, power);
-  }
-
-  if (motor2Ready) {
-    writeMotorPWM(MOTOR2_PIN, MOTOR2_CHANNEL, power);
+  if (motorReady) {
+    writeMotorPWM(MOTOR_PIN, MOTOR_CHANNEL, power);
   }
 }
 
@@ -333,14 +325,12 @@ void setup() {
   Wire.begin(SDA_PIN, SCL_PIN);
   Wire.setClock(400000);
 
-  motor1Ready = setupMotorPWM(MOTOR1_PIN, MOTOR1_CHANNEL);
-  motor2Ready = setupMotorPWM(MOTOR2_PIN, MOTOR2_CHANNEL);
+  motorReady = setupMotorPWM(MOTOR_PIN, MOTOR_CHANNEL);
   buzzerReady = setupBuzzerPWM();
 
   stopAlarm();
 
-  Serial.printf("Motor 1: %s\n", motor1Ready ? "OK" : "FAIL");
-  Serial.printf("Motor 2: %s\n", motor2Ready ? "OK" : "FAIL");
+  Serial.printf("Motor output (GPIO 4, both modules): %s\n", motorReady ? "OK" : "FAIL");
   Serial.printf("Buzzer : %s\n", buzzerReady ? "OK" : "FAIL");
   Serial.println("Button: GPIO 7");
   Serial.println("System initially OFF. Press button to start.");
@@ -407,6 +397,7 @@ void loop() {
   }
 }
 
+/*
 ===================================================================
 1. KHỐI NGUỒN CẤP (PIN -> BOOST -> CÔNG TẮC -> ESP32-S3)
 ===================================================================
@@ -444,12 +435,14 @@ void loop() {
 [MODULE ĐỘNG CƠ RUNG 1]
    (VCC)  --------------------------------> [3V3]      ESP32-S3
    (GND)  --------------------------------> [GND]      ESP32-S3
-   (SIG)  --------------------------------> [GPIO 4]   ESP32-S3
+   (SIG)  --+
+            +----------------------------> [GPIO 4]   ESP32-S3
 
 [MODULE ĐỘNG CƠ RUNG 2]
    (VCC)  --------------------------------> [3V3]      ESP32-S3
    (GND)  --------------------------------> [GND]      ESP32-S3
-   (SIG)  --------------------------------> [GPIO 6]   ESP32-S3
+   (SIG)  --+
+            +----------------------------> [GPIO 4]   ESP32-S3
 
 
 ===================================================================
@@ -459,3 +452,4 @@ void loop() {
 [NÚT NHẤN]
    (Chân A) ------------------------------> [GPIO 7]   ESP32-S3
    (Chân B) ------------------------------> [GND]      ESP32-S3
+*/
