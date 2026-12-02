@@ -10,7 +10,7 @@ skinparam rectangle {
 }
 
 rectangle "Π\no.code, u.name, u.email, o.created_at,\no.total, p.method, p.paid_at" as P
-rectangle "σ\no.user_id = u.id ∧ p.order_id = o.id\n∧ u.role = 'customer' ∧ o.status = 'done'\n∧ o.created_at >= '2026-11-01'\n∧ o.created_at < '2026-12-01'\n∧ p.status = 'paid'" as S
+rectangle "σ\no.user_id = u.id ∧ p.order_id = o.id\n∧ u.role = 'customer' ∧ o.status = 'done'\n∧ YEAR(o.created_at) = 2026\n∧ MONTH(o.created_at) = 11\n∧ p.status = 'paid'" as S
 rectangle "×" as X2
 rectangle "×" as X1
 rectangle "orders" as O
