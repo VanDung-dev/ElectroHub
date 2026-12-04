@@ -49,9 +49,7 @@ GO
      miền giá trị để RULE trực tiếp kiểm soát và báo lỗi Msg 513 khi vi phạm.
    ============================================================================= */
 
--- -----------------------------------------------------------------------------
--- 2.1. RULE 1: rule_GiaKhongAm (Giá không âm)
--- -----------------------------------------------------------------------------
+-- 2.1. RULE 1: rule_GiaKhongAm (Giá không âm
 IF OBJECT_ID(N'dbo.rule_GiaKhongAm', N'R') IS NOT NULL
 BEGIN
     BEGIN TRY EXEC sp_unbindrule 'dbo.products.price'; END TRY BEGIN CATCH END CATCH;
@@ -78,9 +76,7 @@ EXEC sp_bindrule 'dbo.rule_GiaKhongAm', 'dbo.order_items.price';
 PRINT N'CÂU 2 - Đã tạo và bind rule_GiaKhongAm.';
 GO
 
--- -----------------------------------------------------------------------------
 -- 2.2. RULE 2: rule_SoLuongMuaHopLe (Số lượng mua từ 1 đến 99)
--- -----------------------------------------------------------------------------
 IF OBJECT_ID(N'dbo.rule_SoLuongMuaHopLe', N'R') IS NOT NULL
 BEGIN
     BEGIN TRY EXEC sp_unbindrule 'dbo.cart_items.qty'; END TRY BEGIN CATCH END CATCH;
@@ -146,9 +142,7 @@ INSERT INTO dbo.cart_items (user_id, product_id, qty) VALUES (1, 1, 100);
        tự động hoàn lại tổng tồn kho theo order_items và hoàn lượt voucher.
    ============================================================================= */
 
--- -----------------------------------------------------------------------------
 -- 3.1. TRIGGER 1: Kiểm tra và trừ tồn kho khi thêm chi tiết đơn (Dùng CURSOR)
--- -----------------------------------------------------------------------------
 CREATE OR ALTER TRIGGER dbo.trg_KiemTraVaTruTonKho
 ON dbo.order_items
 AFTER INSERT
@@ -205,9 +199,7 @@ GO
 PRINT N'CÂU 3 - Đã tạo trigger trg_KiemTraVaTruTonKho (có sử dụng CURSOR).';
 GO
 
--- -----------------------------------------------------------------------------
 -- 3.2. TRIGGER 2: Kiểm tra điều kiện hủy đơn, hoàn kho và hoàn lượt voucher
--- -----------------------------------------------------------------------------
 CREATE OR ALTER TRIGGER dbo.trg_HoanKhoKhiHuyDonHang
 ON dbo.orders
 AFTER UPDATE
@@ -347,9 +339,7 @@ SELECT id, code, status FROM dbo.orders WHERE id = @DoneOrderId;
        An toàn (>= @NguongSapHet) và in báo cáo cảnh báo.
    ============================================================================= */
 
--- -----------------------------------------------------------------------------
 -- 4.1. STORE 1: Tạo đơn hàng từ giỏ hàng (Transaction + TRY/CATCH + OUTPUT)
--- -----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.sp_TaoDonHangTuGioHang
     @UserId        INT,
     @Name          NVARCHAR(100),
@@ -451,9 +441,7 @@ GO
 PRINT N'CÂU 4 - Đã tạo stored procedure sp_TaoDonHangTuGioHang.';
 GO
 
--- -----------------------------------------------------------------------------
 -- 4.2. STORE 2: Báo cáo tồn kho và cảnh báo (CURSOR + INPUT + OUTPUT)
--- -----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.sp_Cursor_BaoCaoTonKhoVaCanhBao
     @NguongSapHet INT = 20,
     @TongCanhBao  INT OUTPUT

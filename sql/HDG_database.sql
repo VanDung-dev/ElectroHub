@@ -1,5 +1,5 @@
 -- ============================================================================
--- ELECTROHUB - HỆ QUẢN TRỊ CƠ SỞ DỮ LIỆU (SQL SERVER 2022)
+-- ElectroHub_HDG - HỆ QUẢN TRỊ CƠ SỞ DỮ LIỆU (SQL SERVER 2022)
 -- File: HDG_database.sql
 -- Mục đích: Script tạo CSDL theo chủ đề ElectroHub (không dùng general script)
 -- Nội dung: Tạo database, tạo bảng, ràng buộc đặt tên cụ thể, dữ liệu mẫu
@@ -7,24 +7,19 @@
 
 USE master;
 GO
-
 IF DB_ID(N'ElectroHub_HDG') IS NULL
 BEGIN
     CREATE DATABASE [ElectroHub_HDG];
     PRINT N'Đã tạo cơ sở dữ liệu ElectroHub_HDG.';
 END
 GO
-
 USE [ElectroHub_HDG];
 GO
-
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
--- ----------------------------------------------------------------------------
 -- 1) BẢNG USERS - Người dùng hệ thống
--- ----------------------------------------------------------------------------
 IF OBJECT_ID(N'dbo.users', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.users (
@@ -44,9 +39,7 @@ BEGIN
 END
 GO
 
--- ----------------------------------------------------------------------------
 -- 2) BẢNG PRODUCTS - Sản phẩm/linh kiện điện tử
--- ----------------------------------------------------------------------------
 IF OBJECT_ID(N'dbo.products', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.products (
@@ -72,9 +65,7 @@ BEGIN
 END
 GO
 
--- ----------------------------------------------------------------------------
 -- 3) BẢNG VOUCHERS - Mã giảm giá
--- ----------------------------------------------------------------------------
 IF OBJECT_ID(N'dbo.vouchers', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.vouchers (
@@ -94,9 +85,7 @@ BEGIN
 END
 GO
 
--- ----------------------------------------------------------------------------
 -- 4) BẢNG CART_ITEMS - Giỏ hàng
--- ----------------------------------------------------------------------------
 IF OBJECT_ID(N'dbo.cart_items', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.cart_items (
@@ -115,9 +104,7 @@ BEGIN
 END
 GO
 
--- ----------------------------------------------------------------------------
 -- 5) BẢNG ORDERS - Đơn hàng
--- ----------------------------------------------------------------------------
 IF OBJECT_ID(N'dbo.orders', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.orders (
@@ -146,9 +133,7 @@ BEGIN
 END
 GO
 
--- ----------------------------------------------------------------------------
 -- 6) BẢNG ORDER_ITEMS - Chi tiết đơn hàng
--- ----------------------------------------------------------------------------
 IF OBJECT_ID(N'dbo.order_items', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.order_items (
@@ -169,9 +154,7 @@ BEGIN
 END
 GO
 
--- ----------------------------------------------------------------------------
 -- 7) BẢNG PAYMENTS - Thanh toán
--- ----------------------------------------------------------------------------
 IF OBJECT_ID(N'dbo.payments', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.payments (
@@ -202,9 +185,7 @@ BEGIN
 END
 GO
 
--- ----------------------------------------------------------------------------
 -- 8) BẢNG REFUNDS - Hoàn tiền (giữ 72 giờ)
--- ----------------------------------------------------------------------------
 IF OBJECT_ID(N'dbo.refunds', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.refunds (
@@ -238,9 +219,7 @@ BEGIN
 END
 GO
 
--- ----------------------------------------------------------------------------
 -- 9) BẢNG PRODUCT_IMAGES - Ảnh chi tiết sản phẩm
--- ----------------------------------------------------------------------------
 IF OBJECT_ID(N'dbo.product_images', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.product_images (
@@ -257,9 +236,7 @@ BEGIN
 END
 GO
 
--- ----------------------------------------------------------------------------
 -- 10) BẢNG NEWSLETTER_SUBSCRIBERS - Đăng ký nhận tin
--- ----------------------------------------------------------------------------
 IF OBJECT_ID(N'dbo.newsletter_subscribers', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.newsletter_subscribers (
@@ -273,9 +250,7 @@ BEGIN
 END
 GO
 
--- ----------------------------------------------------------------------------
 -- 11) BẢNG EMAIL_CAMPAIGNS - Chiến dịch email marketing
--- ----------------------------------------------------------------------------
 IF OBJECT_ID(N'dbo.email_campaigns', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.email_campaigns (
