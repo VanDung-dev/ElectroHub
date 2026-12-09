@@ -1206,6 +1206,46 @@ IF EXISTS (SELECT 1 FROM sys.triggers WHERE name = N'trg_HoanKhoKhiHuyDonHang' A
     ENABLE TRIGGER dbo.trg_HoanKhoKhiHuyDonHang ON dbo.orders;
 GO
 
+-- Dữ liệu mẫu cho TEST TRIGGER 2: đơn chờ xử lý đã giữ 2 sản phẩm và 1 lượt voucher.
+IF NOT EXISTS (SELECT 1 FROM dbo.orders WHERE code = 'HDG-TRG2')
+BEGIN
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+
+    DECLARE @Trigger2CreatedAt DATETIME2 = '2026-12-29T10:00:00';
+
+    -- Voucher chỉ có một lượt, đã được dùng cho đơn mẫu.
+    INSERT INTO dbo.vouchers (code, [percent], max_discount, qty_left, expired_at)
+    VALUES ('HDG-TRG2', 10, 50000, 0, '2027-01-01T00:00:00');
+
+    -- Tạm tính 2 × 192.000đ, giảm 10%, VAT 10%, phí giao hàng 30.000đ.
+    INSERT INTO dbo.orders (code, user_id, status, subtotal, discount, vat, shipping_fee, total, voucher_code, address, created_at)
+    VALUES ('HDG-TRG2', 6, 'pending', 384000, 38400, 34560, 30000, 410160, 'HDG-TRG2',
+            N'{"name":"Vũ Hữu Thành","phone":"0900000006","address":"7 Phạm Văn Đồng, TP.HCM"}', @Trigger2CreatedAt);
+
+    DECLARE @Trigger2OrderId INT = SCOPE_IDENTITY();
+
+    INSERT INTO dbo.order_items (order_id, product_id, price, qty)
+    VALUES (@Trigger2OrderId, 1, 192000, 2);
+
+    -- Lần nạp đầu chưa có Trigger 1 nên ghi nhận phần tồn kho đã giữ tại đây.
+    IF NOT EXISTS (
+        SELECT 1 FROM sys.triggers
+        WHERE object_id = OBJECT_ID(N'dbo.trg_KiemTraVaTruTonKho') AND is_disabled = 0
+    )
+    BEGIN
+        UPDATE dbo.products SET stock = stock - 2 WHERE id = 1 AND stock >= 2;
+        IF @@ROWCOUNT = 0
+            THROW 51000, N'Không đủ tồn kho để tạo đơn mẫu HDG-TRG2.', 1;
+    END;
+
+    INSERT INTO dbo.payments (order_id, method, status, provider, amount_minor, created_at)
+    VALUES (@Trigger2OrderId, 'COD', 'pending', 'mock', 41016000, @Trigger2CreatedAt);
+
+    COMMIT TRANSACTION;
+END;
+GO
+
 -- 8) PRODUCT_IMAGES: 500
 INSERT INTO dbo.product_images (product_id, url, alt, sort)
 SELECT v.product_id, v.url, v.alt, v.sort FROM (VALUES
@@ -3189,5 +3229,5 @@ SET IDENTITY_INSERT dbo.email_campaigns OFF;
 GO
 
 PRINT N'=== HOÀN TẤT HDG_database.sql: DB + 11 bảng + ràng buộc đặt tên cụ thể + seed data thực tế ===';
-PRINT N'=== Thống kê: 500 users, 120 products, 20 vouchers, 40000 orders, ~120000 order_items, 40000 payments, ~1200 refunds, 500 product_images, 400 cart_items, 1000 newsletter_subscribers, 50 email_campaigns ===';
+PRINT N'=== Thống kê: 500 users, 120 products, 21 vouchers, 40001 orders, ~120000 order_items, 40001 payments, ~1200 refunds, 500 product_images, 400 cart_items, 1000 newsletter_subscribers, 50 email_campaigns ===';
 GO

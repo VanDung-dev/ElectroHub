@@ -29,8 +29,8 @@ GO
      + Chủ đề: ElectroHub - Cửa hàng linh kiện điện tử / IoT.
      + Các bảng: users, products, vouchers, cart_items, orders, order_items,
        payments, refunds, product_images, newsletter_subscribers, email_campaigns.
-     + Quy mô dữ liệu mẫu: 500 users, 120 products, 20 vouchers, 40.000 orders,
-       ~120.000 order_items, 40.000 payments, ~1.200 refunds, 500 product_images,
+     + Quy mô dữ liệu mẫu: 500 users, 120 products, 21 vouchers, 40.001 orders,
+       ~120.000 order_items, 40.001 payments, ~1.200 refunds, 500 product_images,
        400 cart_items, 1.000 newsletter_subscribers, 50 email_campaigns.
    ============================================================================= */
 PRINT N'CÂU 1: Xem file HDG_database.sql (tạo DB, 11 bảng, ràng buộc đặt tên tường minh, seed data).';
@@ -49,7 +49,7 @@ GO
      miền giá trị để RULE trực tiếp kiểm soát và báo lỗi Msg 513 khi vi phạm.
    ============================================================================= */
 
--- 2.1. RULE 1: rule_GiaKhongAm (Giá không âm
+-- 2.1. RULE 1: rule_GiaKhongAm (Giá không âm)
 IF OBJECT_ID(N'dbo.rule_GiaKhongAm', N'R') IS NOT NULL
 BEGIN
     BEGIN TRY EXEC sp_unbindrule 'dbo.products.price'; END TRY BEGIN CATCH END CATCH;
@@ -287,10 +287,20 @@ SELECT id, sku, name, stock FROM dbo.products WHERE id = 3;
 -- =============================================================================
 -- TEST TRIGGER 2: trg_HoanKhoKhiHuyDonHang
 -- =============================================================================
--- Bước 1: Tìm 1 đơn hàng đang 'pending' có dùng voucher và xem tồn kho + lượt voucher trước khi hủy
+-- Bước 1 và 2: Chạy cùng một khối từ DECLARE đến ROLLBACK để so sánh trước và sau khi hủy.
 DECLARE @PendingOrderId INT = (
-    SELECT TOP 1 id FROM dbo.orders WHERE status = 'pending' AND voucher_code IS NOT NULL ORDER BY id
+    SELECT o.id
+    FROM dbo.orders o
+    JOIN dbo.vouchers v ON v.code = o.voucher_code
+    WHERE o.code = 'HDG-TRG2' AND o.status = 'pending'
+      AND EXISTS (SELECT 1 FROM dbo.order_items oi WHERE oi.order_id = o.id)
 );
+IF @PendingOrderId IS NULL
+    THROW 51001, N'Thiếu đơn mẫu HDG-TRG2 ở trạng thái pending, chi tiết đơn hoặc voucher. Hãy kiểm tra dữ liệu trong HDG_database.sql.', 1;
+
+BEGIN TRANSACTION;
+
+-- Bước 1: Xem tồn kho và lượt voucher trước khi hủy đơn mẫu.
 SELECT id, code, status, voucher_code FROM dbo.orders WHERE id = @PendingOrderId;
 SELECT oi.order_id, oi.product_id, oi.qty, p.stock AS TonTruocHuy
 FROM dbo.order_items oi
@@ -301,21 +311,22 @@ FROM dbo.vouchers v
 JOIN dbo.orders o ON o.voucher_code = v.code
 WHERE o.id = @PendingOrderId;
 
--- Bước 2 (Kịch bản HỢP LỆ): Chuyển đơn hàng pending sang 'cancelled' -> Tồn kho & voucher tự động tăng
-DECLARE @PendingOrderId2 INT = (
-    SELECT TOP 1 id FROM dbo.orders WHERE status = 'pending' AND voucher_code IS NOT NULL ORDER BY id
-);
-UPDATE dbo.orders SET status = 'cancelled' WHERE id = @PendingOrderId2;
+-- Bước 2 (Kịch bản HỢP LỆ): Đơn chuyển sang 'cancelled', tồn kho tăng 2 và voucher tăng từ 0 lên 1.
+UPDATE dbo.orders SET status = 'cancelled' WHERE id = @PendingOrderId;
 
-SELECT id, code, status, voucher_code FROM dbo.orders WHERE id = @PendingOrderId2;
+SELECT id, code, status, voucher_code FROM dbo.orders WHERE id = @PendingOrderId;
 SELECT oi.order_id, oi.product_id, oi.qty, p.stock AS TonSauHuy
 FROM dbo.order_items oi
 JOIN dbo.products p ON p.id = oi.product_id
-WHERE oi.order_id = @PendingOrderId2;
+WHERE oi.order_id = @PendingOrderId;
 SELECT v.code, v.qty_left AS LuotVoucherSauHuy
 FROM dbo.vouchers v
 JOIN dbo.orders o ON o.voucher_code = v.code
-WHERE o.id = @PendingOrderId2;
+WHERE o.id = @PendingOrderId;
+
+-- Khôi phục dữ liệu mẫu để có thể chạy lại kịch bản.
+ROLLBACK TRANSACTION;
+GO
 
 -- Bước 3 (Kịch bản VI PHẠM): Cố tình hủy 1 đơn hàng đã hoàn tất (status = 'done')
 -- Mong đợi: RAISERROR màu đỏ, ROLLBACK, trạng thái đơn vẫn là 'done'
