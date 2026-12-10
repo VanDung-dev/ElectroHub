@@ -42,11 +42,11 @@ GO
    - Phân tích nghiệp vụ:
      + RULE 1 (rule_GiaKhongAm): Giá bán / giá khuyến mãi / giá chốt đơn không được âm.
        Áp dụng cho: products.price, products.sale_price, order_items.price.
-     + RULE 2 (rule_SoLuongMuaHopLe): Số lượng mua trong giỏ / chi tiết đơn từ 1..99.
-       Áp dụng cho: cart_items.qty, order_items.qty.
-   - Lý do dùng RULE: Một đối tượng RULE dùng chung cho nhiều cột ở nhiều bảng có
-     cùng ràng buộc miền giá trị. Trước khi bind, gỡ các CHECK constraint trùng
-     miền giá trị để RULE trực tiếp kiểm soát và báo lỗi Msg 513 khi vi phạm.
+     + RULE 2 (rule_TrangThaiDonHangHopLe): Trạng thái đơn thuộc tập
+       'pending', 'confirmed', 'shipping', 'done', 'cancelled'. Áp dụng cho: orders.status.
+   - Lý do dùng RULE: RULE 1 tái sử dụng cùng miền giá trị cho nhiều cột giá.
+     RULE 2 minh họa kiểm tra theo danh sách trạng thái hợp lệ. Các CHECK trùng
+     miền giá trị được gỡ để minh chứng lỗi Msg 513 do RULE kiểm soát.
    ============================================================================= */
 
 -- 2.1. RULE 1: rule_GiaKhongAm (Giá không âm)
@@ -76,29 +76,39 @@ EXEC sp_bindrule 'dbo.rule_GiaKhongAm', 'dbo.order_items.price';
 PRINT N'CÂU 2 - Đã tạo và bind rule_GiaKhongAm.';
 GO
 
--- 2.2. RULE 2: rule_SoLuongMuaHopLe (Số lượng mua từ 1 đến 99)
-IF OBJECT_ID(N'dbo.rule_SoLuongMuaHopLe', N'R') IS NOT NULL
+-- 2.2. RULE 2: rule_TrangThaiDonHangHopLe (Danh sách trạng thái đơn hàng)
+DECLARE @StatusRuleId INT = OBJECT_ID(N'dbo.rule_TrangThaiDonHangHopLe', N'R');
+IF @StatusRuleId IS NOT NULL
 BEGIN
-    BEGIN TRY EXEC sp_unbindrule 'dbo.cart_items.qty'; END TRY BEGIN CATCH END CATCH;
-    BEGIN TRY EXEC sp_unbindrule 'dbo.order_items.qty'; END TRY BEGIN CATCH END CATCH;
-    DROP RULE dbo.rule_SoLuongMuaHopLe;
-END
+    -- Duy trì kiểm tra trạng thái trong lúc tạo lại RULE.
+    IF OBJECT_ID(N'dbo.ck_orders_status', N'C') IS NULL
+        ALTER TABLE dbo.orders WITH CHECK ADD CONSTRAINT ck_orders_status
+            CHECK (status IN ('pending', 'confirmed', 'shipping', 'done', 'cancelled'));
+
+    IF EXISTS (
+        SELECT 1 FROM sys.columns
+        WHERE object_id = OBJECT_ID(N'dbo.orders') AND name = N'status'
+          AND rule_object_id = @StatusRuleId
+    )
+        EXEC sys.sp_unbindrule N'dbo.orders.status';
+
+    DROP RULE dbo.rule_TrangThaiDonHangHopLe;
+END;
 GO
 
--- Gỡ CHECK trùng miền giá trị cho các cột số lượng
-IF OBJECT_ID(N'dbo.ck_cart_items_qty', N'C') IS NOT NULL
-    ALTER TABLE dbo.cart_items DROP CONSTRAINT ck_cart_items_qty;
-IF OBJECT_ID(N'dbo.ck_order_items_qty', N'C') IS NOT NULL
-    ALTER TABLE dbo.order_items DROP CONSTRAINT ck_order_items_qty;
+CREATE RULE dbo.rule_TrangThaiDonHangHopLe
+AS @status IN ('pending', 'confirmed', 'shipping', 'done', 'cancelled');
 GO
 
-CREATE RULE dbo.rule_SoLuongMuaHopLe
-AS @qty BETWEEN 1 AND 99;
-GO
+DECLARE @BindResult INT;
+EXEC @BindResult = sys.sp_bindrule N'dbo.rule_TrangThaiDonHangHopLe', N'dbo.orders.status';
+IF @BindResult <> 0
+    THROW 51002, N'Không thể gắn RULE trạng thái vào dbo.orders.status.', 1;
 
-EXEC sp_bindrule 'dbo.rule_SoLuongMuaHopLe', 'dbo.cart_items.qty';
-EXEC sp_bindrule 'dbo.rule_SoLuongMuaHopLe', 'dbo.order_items.qty';
-PRINT N'CÂU 2 - Đã tạo và bind rule_SoLuongMuaHopLe.';
+IF OBJECT_ID(N'dbo.ck_orders_status', N'C') IS NOT NULL
+    ALTER TABLE dbo.orders DROP CONSTRAINT ck_orders_status;
+
+PRINT N'CÂU 2 - Đã tạo và bind rule_TrangThaiDonHangHopLe.';
 GO
 
 /* --- KIỂM THỬ CÂU 2 (Quét khối từng kịch bản bên dưới và nhấn F5) ---
@@ -114,15 +124,24 @@ DELETE FROM dbo.products WHERE sku = 'T-RULE-OK';
 INSERT INTO dbo.products (slug, sku, name, price, stock)
 VALUES ('test-rule-gia-am', 'T-RULE-ERR', N'Module Test Giá Âm', -1000, 10);
 
--- [RULE 2 - Kịch bản 1: HỢP LỆ] Thêm vào giỏ hàng với số lượng = 5 (thuộc 1..99)
-DELETE FROM dbo.cart_items WHERE user_id = 1 AND product_id = 1;
-INSERT INTO dbo.cart_items (user_id, product_id, qty) VALUES (1, 1, 5);
-SELECT * FROM dbo.cart_items WHERE user_id = 1 AND product_id = 1;
--- Dọn dữ liệu test sau khi chụp ảnh:
-DELETE FROM dbo.cart_items WHERE user_id = 1 AND product_id = 1;
+-- [RULE 2 - Kịch bản 1: HỢP LỆ] Thêm đơn thử với trạng thái 'pending'
+BEGIN TRANSACTION;
+INSERT INTO dbo.orders (code, user_id, status, subtotal, vat, total, address)
+VALUES ('HDG-RULE-OK', 6, 'pending', 150000, 15000, 195000, N'Địa chỉ kiểm thử');
+SELECT id, code, status FROM dbo.orders WHERE code = 'HDG-RULE-OK';
+ROLLBACK TRANSACTION;
 
--- [RULE 2 - Kịch bản 2: VI PHẠM] Thêm vào giỏ hàng với số lượng = 100 (ngoài 1..99) -> Mong đợi lỗi Msg 513
-INSERT INTO dbo.cart_items (user_id, product_id, qty) VALUES (1, 1, 100);
+-- [RULE 2 - Kịch bản 2: VI PHẠM] Thêm đơn thử với trạng thái 'invalid' -> Mong đợi lỗi Msg 513
+BEGIN TRY
+    BEGIN TRANSACTION;
+    INSERT INTO dbo.orders (code, user_id, status, subtotal, vat, total, address)
+    VALUES ('HDG-RULE-ERR', 6, 'invalid', 150000, 15000, 195000, N'Địa chỉ kiểm thử');
+    ROLLBACK TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
 
 */
 
@@ -278,7 +297,7 @@ INSERT INTO dbo.order_items (order_id, product_id, price, qty)
 VALUES (1, 3, 238000, 2);
 SELECT id, sku, name, stock FROM dbo.products WHERE id = 3;
 
--- Bước 3 (Kịch bản VI PHẠM): Thêm chi tiết đơn mua 50 cái (> 10, hợp lệ Rule 1..99 nhưng thiếu kho)
+-- Bước 3 (Kịch bản VI PHẠM): Thêm chi tiết đơn mua 50 cái (nằm trong giới hạn 1..99 nhưng vượt tồn kho 10)
 -- Mong đợi: RAISERROR báo thiếu kho màu đỏ, ROLLBACK, tồn kho giữ nguyên 10
 INSERT INTO dbo.order_items (order_id, product_id, price, qty)
 VALUES (1, 3, 238000, 50);
@@ -668,30 +687,33 @@ GO
 
 /* 5.1.D - CÂU LỆNH TRUY VẤN TỐI ƯU (Subquery lồng trong FROM + điều kiện khoảng SARGable) */
 SELECT
-    o.code       AS MaDonHang,
-    u.name       AS TenKhachHang,
-    u.email      AS Email,
-    o.created_at AS NgayDat,
-    o.total      AS TongTien,
-    p.method     AS PhuongThucTT,
-    p.paid_at    AS NgayThanhToan
+    order_customer.code       AS MaDonHang,
+    order_customer.name       AS TenKhachHang,
+    order_customer.email      AS Email,
+    order_customer.created_at AS NgayDat,
+    order_customer.total      AS TongTien,
+    p.method                  AS PhuongThucTT,
+    p.paid_at                 AS NgayThanhToan
 FROM (
-    SELECT id, code, user_id, created_at, total
-    FROM dbo.orders
-    WHERE status = 'done'
-      AND created_at >= '2026-11-01'
-      AND created_at <  '2026-12-01'
-) AS o
-INNER JOIN (
-    SELECT id, name, email
-    FROM dbo.users
-    WHERE role = 'customer'
-) AS u ON o.user_id = u.id
+    SELECT o.id, o.code, o.created_at, o.total, u.name, u.email
+    FROM (
+        SELECT id, code, user_id, created_at, total
+        FROM dbo.orders
+        WHERE status = 'done'
+          AND created_at >= '2026-11-01'
+          AND created_at <  '2026-12-01'
+    ) AS o
+    INNER JOIN (
+        SELECT id, name, email
+        FROM dbo.users
+        WHERE role = 'customer'
+    ) AS u ON o.user_id = u.id
+) AS order_customer
 INNER JOIN (
     SELECT order_id, method, paid_at
     FROM dbo.payments
     WHERE status = 'paid'
-) AS p ON p.order_id = o.id;
+) AS p ON order_customer.id = p.order_id;
 GO
 
 
@@ -769,27 +791,30 @@ GO
 
 /* 5.2.D - CÂU LỆNH TRUY VẤN TỐI ƯU (viết từ cây tối ưu bằng Subquery trong FROM) */
 SELECT
-    o.code       AS MaDonHang,
-    o.created_at AS NgayDat,
-    pr.sku       AS MaSKU,
-    pr.name      AS TenSanPham,
-    oi.price     AS GiaBan,
-    oi.qty       AS SoLuong
+    o.code              AS MaDonHang,
+    o.created_at        AS NgayDat,
+    product_lines.sku   AS MaSKU,
+    product_lines.name  AS TenSanPham,
+    product_lines.price AS GiaBan,
+    product_lines.qty   AS SoLuong
 FROM (
-    SELECT id, sku, name
-    FROM dbo.products
-    WHERE price >= 500000
-) AS pr
-INNER JOIN (
-    SELECT order_id, product_id, price, qty
-    FROM dbo.order_items
-    WHERE qty >= 2
-) AS oi ON pr.id = oi.product_id
+    SELECT oi.order_id, pr.sku, pr.name, oi.price, oi.qty
+    FROM (
+        SELECT id, sku, name
+        FROM dbo.products
+        WHERE price >= 500000
+    ) AS pr
+    INNER JOIN (
+        SELECT order_id, product_id, price, qty
+        FROM dbo.order_items
+        WHERE qty >= 2
+    ) AS oi ON pr.id = oi.product_id
+) AS product_lines
 INNER JOIN (
     SELECT id, code, created_at
     FROM dbo.orders
     WHERE status = 'done'
-) AS o ON oi.order_id = o.id;
+) AS o ON product_lines.order_id = o.id;
 GO
 
 /* --- ĐO LƯỜNG HIỆU NĂNG CÂU 5 TRÊN SSMS (Bước 5 trong hướng dẫn báo cáo) ---
@@ -810,18 +835,22 @@ WHERE o.user_id = u.id AND p.order_id = o.id
   AND p.status = 'paid';
 
 -- 5.1.D (Tối ưu - Heuristic Subquery + SARGable Range)
-SELECT o.code, u.name, u.email, o.created_at, o.total, p.method, p.paid_at
+SELECT order_customer.code, order_customer.name, order_customer.email,
+       order_customer.created_at, order_customer.total, p.method, p.paid_at
 FROM (
-    SELECT id, code, user_id, created_at, total
-    FROM dbo.orders
-    WHERE status = 'done' AND created_at >= '2026-11-01' AND created_at < '2026-12-01'
-) AS o
-INNER JOIN (
-    SELECT id, name, email FROM dbo.users WHERE role = 'customer'
-) AS u ON o.user_id = u.id
+    SELECT o.id, o.code, o.created_at, o.total, u.name, u.email
+    FROM (
+        SELECT id, code, user_id, created_at, total
+        FROM dbo.orders
+        WHERE status = 'done' AND created_at >= '2026-11-01' AND created_at < '2026-12-01'
+    ) AS o
+    INNER JOIN (
+        SELECT id, name, email FROM dbo.users WHERE role = 'customer'
+    ) AS u ON o.user_id = u.id
+) AS order_customer
 INNER JOIN (
     SELECT order_id, method, paid_at FROM dbo.payments WHERE status = 'paid'
-) AS p ON p.order_id = o.id;
+) AS p ON order_customer.id = p.order_id;
 
 SET STATISTICS IO OFF;
 SET STATISTICS TIME OFF;
@@ -837,12 +866,15 @@ WHERE pr.id = oi.product_id AND oi.order_id = o.id
   AND pr.price >= 500000 AND oi.qty >= 2 AND o.status = 'done';
 
 -- 5.2.D (Tối ưu - Heuristic Subquery)
-SELECT o.code, o.created_at, pr.sku, pr.name, oi.price, oi.qty
-FROM (SELECT id, sku, name FROM dbo.products WHERE price >= 500000) AS pr
-INNER JOIN (SELECT order_id, product_id, price, qty FROM dbo.order_items WHERE qty >= 2) AS oi
-    ON pr.id = oi.product_id
+SELECT o.code, o.created_at, product_lines.sku, product_lines.name, product_lines.price, product_lines.qty
+FROM (
+    SELECT oi.order_id, pr.sku, pr.name, oi.price, oi.qty
+    FROM (SELECT id, sku, name FROM dbo.products WHERE price >= 500000) AS pr
+    INNER JOIN (SELECT order_id, product_id, price, qty FROM dbo.order_items WHERE qty >= 2) AS oi
+        ON pr.id = oi.product_id
+) AS product_lines
 INNER JOIN (SELECT id, code, created_at FROM dbo.orders WHERE status = 'done') AS o
-    ON oi.order_id = o.id;
+    ON product_lines.order_id = o.id;
 
 SET STATISTICS IO OFF;
 SET STATISTICS TIME OFF;
