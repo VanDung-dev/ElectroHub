@@ -17,7 +17,7 @@
         </button>
       </header>
 
-      <!-- Navigation tabs: Danh sách sản phẩm vs Biên tập sản phẩm -->
+      
       <nav class="tab-nav" aria-label="Mục quản lý sản phẩm">
         <button type="button" class="tab-btn is-active" data-tab-product-target="list">
           <span>Danh sách sản phẩm</span>
@@ -28,7 +28,7 @@
         </button>
       </nav>
 
-      <!-- TAB 1: Danh sách sản phẩm -->
+      
       <section data-tab-product-pane="list">
         <div style="display:flex;gap:12px;margin-bottom:18px;align-items:center;flex-wrap:wrap;">
           <input type="search" data-admin-product-search placeholder="Tìm kiếm sản phẩm theo tên, SKU, slug..." style="min-height:38px;padding:6px 14px;border:1px solid #bcc8cc;border-radius:4px;flex:1;min-width:240px;">
@@ -83,7 +83,7 @@
         </div>
       </section>
 
-      <!-- TAB 2: Biên tập sản phẩm + Live Storefront Preview -->
+      
       <section data-tab-product-pane="editor" hidden>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px;">
           <div>
@@ -93,18 +93,18 @@
           <button type="button" class="button-light" data-back-to-list style="font-size:0.86rem;padding:6px 14px;">← Quay lại danh sách</button>
         </div>
 
-        <!-- Form nhập liệu sản phẩm chuẩn -->
+        
         <form data-admin-product class="form-card product-editor-form" style="margin:0 0 28px;background:#fbfcfc;border:1px solid #dce3e5;padding:24px;border-radius:8px;max-width:100%;width:100%;box-sizing:border-box;">
           <input type="hidden" name="id">
 
           <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:18px;">
-            <!-- Tên sản phẩm -->
+            
             <label style="grid-column:1/-1;">
               <strong>Tên sản phẩm *</strong>
               <input name="name" required maxlength="200" placeholder="Ví dụ: Bo mạch ESP32-WROOM-32D Dual Core Wi-Fi & Bluetooth" data-input-name style="margin-top:6px;">
             </label>
 
-            <!-- Slug URL -->
+            
             <label>
               <div style="display:flex;justify-content:space-between;align-items:center;">
                 <strong>Slug URL (đường dẫn trang) *</strong>
@@ -114,7 +114,7 @@
               <span class="field-hint" style="display:block;margin-top:4px;">Đường dẫn: <code>/products/<span data-slug-preview>bo-mach-esp32</span></code></span>
             </label>
 
-            <!-- Mã SKU -->
+            
             <label>
               <div style="display:flex;justify-content:space-between;align-items:center;">
                 <strong>Mã SKU *</strong>
@@ -124,21 +124,21 @@
               <span class="field-hint" style="display:block;margin-top:4px;">Ký tự viết hoa, số và dấu gạch nối (A-Z, 0-9, -)</span>
             </label>
 
-            <!-- Giá gốc -->
+            
             <label>
               <strong>Giá gốc (VND) *</strong>
               <input name="price" required type="number" min="0" placeholder="150000" data-input-price style="margin-top:6px;">
               <span class="field-hint" data-price-hint style="display:block;margin-top:4px;"></span>
             </label>
 
-            <!-- Giá khuyến mãi -->
+            
             <label>
               <strong>Giá khuyến mãi (VND)</strong>
               <input name="sale_price" type="number" min="0" placeholder="Để trống nếu không giảm giá" data-input-sale-price style="margin-top:6px;">
               <span class="field-hint" data-sale-price-hint style="display:block;margin-top:4px;"></span>
             </label>
 
-            <!-- Tồn kho -->
+            
             <label>
               <strong>Số lượng tồn kho *</strong>
               <input name="stock" required type="number" min="0" placeholder="50" data-input-stock style="margin-top:6px;">
@@ -151,18 +151,18 @@
               </div>
             </label>
 
-            <!-- Hình ảnh đại diện chính (Thao tác trực quan cho Lowtech) -->
+            
             <div style="grid-column:1/-1;">
               <strong>Hình ảnh sản phẩm đại diện (Chính) *</strong>
               <span class="field-hint" style="display:block;margin:2px 0 8px;">Tải ảnh trực tiếp từ máy tính hoặc nhấp chọn ảnh từ kho mẫu có sẵn.</span>
 
               <div style="display:flex;gap:16px;align-items:center;background:#fff;border:1px solid #dce3e5;border-radius:8px;padding:16px;flex-wrap:wrap;">
-                <!-- Khung xem trước ảnh lớn -->
+                
                 <div style="width:100px;height:100px;border:1px solid #dce3e5;border-radius:6px;background:#f8fafb;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">
                   <img data-image-preview src="/static/img/product-placeholder.svg" alt="Xem trước ảnh" style="max-width:100%;max-height:100%;object-fit:contain;">
                 </div>
 
-                <!-- Các nút hành động thân thiện cho Lowtech -->
+                
                 <div style="display:flex;flex-direction:column;gap:8px;flex:1;min-width:260px;">
                   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
                     <button type="button" class="button-admin-primary" data-trigger-upload-primary style="margin:0;font-size:0.88rem;padding:8px 16px;">
@@ -178,14 +178,14 @@
                     </button>
                   </div>
 
-                  <!-- Thông tin ảnh hiện tại -->
+                  
                   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                     <span style="font-size:0.8rem;color:var(--muted);">Ảnh đang dùng:</span>
                     <span data-image-display-name style="font-size:0.8rem;background:#f1f5f9;padding:3px 10px;border-radius:4px;color:#64748b;">Chưa chọn ảnh (dùng ảnh mặc định)</span>
                     <span data-upload-primary-status style="font-size:0.8rem;font-weight:600;color:var(--accent);"></span>
                   </div>
 
-                  <!-- Ô nhập link ẩn cho ai muốn tự gõ -->
+                  
                   <div data-manual-url-box style="display:none;margin-top:6px;">
                     <input name="image_url" required maxlength="500" value="/static/img/product-placeholder.svg" data-input-image placeholder="/static/img/products/... hoặc https://..." style="font-size:0.84rem;padding:6px 10px;width:100%;">
                   </div>
@@ -193,7 +193,7 @@
               </div>
             </div>
 
-            <!-- Bộ sưu tập ảnh bổ sung (Gallery nhiều ảnh - Lowtech friendly) -->
+            
             <div style="grid-column:1/-1;background:#f8fafb;border:1px dashed #cbd5e1;border-radius:6px;padding:16px;">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
                 <div>
@@ -222,14 +222,14 @@
                 <button type="button" class="field-chip" data-preset-gallery="clear" style="color:#c53030;">Xóa tất cả ảnh phụ</button>
               </div>
 
-              <!-- Danh sách các ảnh phụ (Gallery Rows) -->
+              
               <div data-gallery-container style="display:flex;flex-direction:column;gap:8px;">
-                <!-- JS dynamically renders gallery image rows here -->
+                
               </div>
             </div>
           </div>
 
-          <!-- TinyMCE: Mô tả chi tiết sản phẩm -->
+          
           <div style="margin-top:20px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
               <label for="admin-product-description" style="font-weight:bold;margin:0;">
@@ -251,7 +251,7 @@
           <p data-message role="status" aria-live="polite" style="margin-top:14px;font-weight:600;"></p>
         </form>
 
-        <!-- LIVE STOREFRONT CUSTOMER PREVIEW (Giao diện giống hệt trang khách hàng xem) -->
+        
         <div class="storefront-preview-card">
           <div class="preview-browser-header">
             <div class="preview-browser-controls">
@@ -266,12 +266,12 @@
           </div>
 
           <div class="preview-browser-body">
-            <!-- Customer Breadcrumb -->
+            
             <nav class="breadcrumb" style="margin-bottom:16px;font-size:0.84rem;color:var(--muted);">
               <span>Trang chủ</span> <span>/</span> <span>Sản phẩm</span> <span>/</span> <strong data-live-name style="color:var(--ink);">Tên sản phẩm mẫu</strong>
             </nav>
 
-            <!-- Customer Product Detail Component -->
+            
             <article class="product-detail" style="padding:0;background:transparent;">
               <div class="product-gallery" data-live-gallery>
                 <div class="gallery-main" style="background:#fff;border:1px solid var(--line);border-radius:8px;position:relative;display:flex;align-items:center;justify-content:center;padding:12px;min-height:280px;aspect-ratio:1/1;max-width:380px;">
@@ -317,7 +317,7 @@
               </div>
             </article>
 
-            <!-- Customer Product Description Section -->
+            
             <section class="product-info" style="margin-top:28px;padding-top:20px;border-top:1px solid #e2e8f0;">
               <h2 style="font-size:1.2rem;margin-bottom:10px;">Thông tin chi tiết sản phẩm <span data-live-name>Tên sản phẩm</span></h2>
               <div class="product-description-body" data-live-info-text style="line-height:1.6;color:#33424b;">
@@ -331,7 +331,7 @@
   </main>
 </div>
 
-<!-- Modal chọn ảnh trực quan từ thư viện mẫu (Visual Library Modal) -->
+
 <dialog data-image-library-dialog style="border:1px solid #cbd5e1;border-radius:10px;padding:0;max-width:760px;width:95vw;box-shadow:0 25px 35px -5px rgba(0,0,0,0.3);margin:auto;">
   <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid #e2e8f0;background:#f8fafc;">
     <div>
@@ -342,12 +342,12 @@
   </div>
   <div style="padding:18px;max-height:65vh;overflow-y:auto;">
     <div data-library-grid style="display:grid;grid-template-columns:repeat(auto-fill, minmax(140px, 1fr));gap:14px;">
-      <!-- JS populates library photo cards here -->
+      
     </div>
   </div>
 </dialog>
 
-<!-- TinyMCE library from CDNJS (Community Free Edition, No API Key Required) -->
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.3/tinymce.min.js" referrerpolicy="origin"></script>
 
 <script id="admin-products-data" type="application/json">

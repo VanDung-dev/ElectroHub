@@ -27,8 +27,8 @@
   <meta name="twitter:image" content="{{ page_image }}">
   <meta name="twitter:image:alt" content="{{ page_image_alt | default('ElectroHub') }}">
   {% if site_json_ld %}<script type="application/ld+json">{{ site_json_ld | safe }}</script>{% endif %}
-  <link rel="stylesheet" href="/static/css/base.css?v=17">
-  <script defer src="/static/js/store.js?v=23"></script>
+  <link rel="stylesheet" href="/static/css/base.css?v=18">
+  <script defer src="/static/js/store.js?v=24"></script>
 </head>
 <body>
   <div class="sticky-header">
@@ -130,7 +130,7 @@
   {% if tawkto_embed_code %}
   {{ tawkto_embed_code | safe }}
   {% elif tawkto_property_id and tawkto_widget_id %}
-  <!--Start of Tawk.to Script-->
+  
   <script type="text/javascript">
   var Tawk_API=Tawk_API||{}, Tawk_LoadStart=new Date();
   (function(){
@@ -142,7 +142,7 @@
   s0.parentNode.insertBefore(s1,s0);
   })();
   </script>
-  <!--End of Tawk.to Script-->
+  
   {% endif %}
   {% if subiz_embed_code %}{{ subiz_embed_code | safe }}{% endif %}
 </body>

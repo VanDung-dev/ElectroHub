@@ -35,7 +35,7 @@
         <button type="button" class="tab-btn" data-tab-target="history">Lịch sử chiến dịch (<span data-campaigns-badge>0</span>)</button>
       </nav>
 
-      <!-- Tab 1: Soạn chiến dịch -->
+      
       <section data-tab-pane="campaign">
         <style>
           #campaign-body-editor:empty:before { content: attr(data-placeholder); color: #9aa8a1; pointer-events: none; }
@@ -43,7 +43,7 @@
           #campaign-body-editor .product-chip { user-select: none; }
         </style>
         <form data-campaign>
-          <!-- Thanh công cụ gọn phía trên -->
+          
           <div class="form-card" style="position: relative; margin: 0 0 20px; padding: 14px 16px; box-sizing: border-box;">
             <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
               <div style="flex: 1 1 210px; min-width: 180px;">
@@ -67,7 +67,7 @@
             </div>
           </div>
 
-          <!-- Email: chính là bản xem trước và là nơi chỉnh sửa -->
+          
           <div style="display: flex; justify-content: center;">
             <div style="width: 100%; max-width: 640px;">
               <div style="background: #f4f6f5; padding: 20px; border-radius: 10px; border: 1px solid #d8e2dc;">
@@ -95,7 +95,7 @@
         </form>
       </section>
 
-      <!-- Tab 2: Danh sách người đăng ký -->
+      
       <section data-tab-pane="subscribers" hidden>
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; flex-wrap: wrap;">
           <div>
@@ -113,7 +113,7 @@
         </div>
       </section>
 
-      <!-- Tab 3: Lịch sử chiến dịch -->
+      
       <section data-tab-pane="history" hidden>
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px;">
           <div>
@@ -131,7 +131,7 @@
   </main>
 </div>
 
-<!-- Modal chèn sản phẩm -->
+
 <div data-product-picker-modal style="display:none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 1000;">
   <div style="background: #fff; width: min(900px, 95vw); max-height: 90vh; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 20px 40px rgba(0,0,0,0.2);">
     <header style="display:flex; align-items:center; justify-content:space-between; padding: 16px 20px; border-bottom: 1px solid #eaeaea;">

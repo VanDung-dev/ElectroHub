@@ -5,7 +5,7 @@
 
   <main class="account-main">
     <section class="account-content-card" data-revenue-dashboard>
-      <!-- Dashboard Header -->
+      
       <header class="account-content-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
         <div>
           <p class="eyebrow">BÁO CÁO & THỐNG KÊ</p>
@@ -24,7 +24,7 @@
         </div>
       </header>
 
-      <!-- Period Filter Bar -->
+      
       <section class="revenue-filter-bar" aria-label="Bộ lọc thời gian báo cáo">
         <div class="period-type-tabs" role="tablist">
           <button type="button" class="period-tab is-active" data-period-type="month" role="tab">Theo Tháng</button>
@@ -34,7 +34,7 @@
         </div>
 
         <div class="period-selectors">
-          <!-- Month Selector -->
+          
           <div class="selector-group" data-group-month>
             <label class="sr-only" for="revSelectMonth">Chọn tháng</label>
             <select id="revSelectMonth" class="admin-select" data-rev-select-month>
@@ -53,7 +53,7 @@
             </select>
           </div>
 
-          <!-- Quarter Selector -->
+          
           <div class="selector-group" data-group-quarter hidden>
             <label class="sr-only" for="revSelectQuarter">Chọn quý</label>
             <select id="revSelectQuarter" class="admin-select" data-rev-select-quarter>
@@ -64,7 +64,7 @@
             </select>
           </div>
 
-          <!-- Year Selector -->
+          
           <div class="selector-group" data-group-year>
             <label class="sr-only" for="revSelectYear">Chọn năm</label>
             <select id="revSelectYear" class="admin-select" data-rev-select-year>
@@ -77,12 +77,12 @@
         </div>
       </section>
 
-      <!-- Primary Overview: Left: Vertical Stat Cards (Xếp Dọc) | Right: Main Comparison Timeline Chart -->
+      
       <section class="revenue-overview-section" style="margin-bottom:24px;">
         <div class="revenue-overview-grid">
-          <!-- Left: Vertical Stack of KPI Cards (Xếp Dọc) -->
+          
           <div class="revenue-stats-vertical" data-revenue-stats aria-live="polite">
-            <!-- 1. Total Revenue -->
+            
             <article class="revenue-stat-card">
               <div class="stat-card-header">
                 <span class="stat-title">Tổng doanh thu thực tế</span>
@@ -92,7 +92,7 @@
               <small data-rev-compare-sub>So với kỳ trước</small>
             </article>
 
-            <!-- 2. Orders & Completion Rate -->
+            
             <article class="revenue-stat-card">
               <div class="stat-card-header">
                 <span class="stat-title">Đơn hoàn tất / Tổng đơn</span>
@@ -102,7 +102,7 @@
               <small data-rev-cancelled>Đã hủy: 0 đơn</small>
             </article>
 
-            <!-- 3. Average Order Value (AOV) -->
+            
             <article class="revenue-stat-card">
               <div class="stat-card-header">
                 <span class="stat-title">Giá trị đơn trung bình (AOV)</span>
@@ -112,7 +112,7 @@
               <small>Doanh thu / đơn hoàn tất</small>
             </article>
 
-            <!-- 4. Items Sold -->
+            
             <article class="revenue-stat-card">
               <div class="stat-card-header">
                 <span class="stat-title">Sản phẩm đã bán</span>
@@ -123,7 +123,7 @@
             </article>
           </div>
 
-          <!-- Right: Revenue Timeline Comparison Chart -->
+          
           <article class="chart-card chart-card-main">
             <header class="chart-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
               <div>
@@ -149,10 +149,10 @@
         </div>
       </section>
 
-      <!-- Middle Section: Payment Breakdown (Left) & Structure Donut (Right) -->
+      
       <section class="revenue-structure-section" style="margin-bottom:24px;">
         <div class="revenue-structure-grid">
-          <!-- Left: Payment Channels Strip -->
+          
           <article class="chart-card" style="display:flex;flex-direction:column;justify-content:space-between;">
             <header class="chart-header" style="margin-bottom:14px;">
               <h3 style="margin:0 0 2px;font-size:1.05rem;color:var(--ink);">Cơ cấu doanh thu theo cổng thanh toán</h3>
@@ -203,7 +203,7 @@
             </div>
           </article>
 
-          <!-- Right: Donut Structure Chart -->
+          
           <article class="chart-card">
             <header class="chart-header" style="margin-bottom:14px;">
               <h3 style="margin:0 0 2px;font-size:1.05rem;color:var(--ink);">Tỷ trọng doanh thu & Trạng thái</h3>
@@ -216,13 +216,13 @@
         </div>
       </section>
 
-      <!-- Status Breakdown Strip -->
+      
       <div class="order-status-breakdown" style="margin:24px 0;">
         <h3 style="font-size:1.02rem;margin:0 0 10px;color:var(--ink);">Phân bố trạng thái đơn hàng trong kỳ</h3>
         <div class="status-chips-strip" data-status-chips style="display:flex;gap:10px;flex-wrap:wrap;"></div>
       </div>
 
-      <!-- Top Selling Products Section -->
+      
       <section class="top-products-section" style="margin-top:28px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
           <div>
@@ -236,7 +236,7 @@
         </div>
       </section>
 
-      <!-- Orders in Period Table -->
+      
       <section class="revenue-orders-section" style="margin-top:32px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
           <div>
