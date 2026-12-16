@@ -546,6 +546,9 @@ document.addEventListener("click", async (event) => {
 
 document.querySelector("[data-campaign]")?.addEventListener("submit", async (event) => {
   event.preventDefault();
+  const editor = document.getElementById("campaign-body-editor");
+  const bodyHidden = document.querySelector("[data-body-hidden]");
+  if (editor && bodyHidden) bodyHidden.value = serializeCampaignEditor(editor);
   if (!confirm("Gửi email marketing tới tất cả người đã đăng ký?")) return;
   try {
     const result = await request("/api/v1/newsletter/send", {method:"POST", body:JSON.stringify(Object.fromEntries(new FormData(event.currentTarget)))});
@@ -749,19 +752,46 @@ Trân trọng cảm ơn sự đồng hành của quý khách!`
   }
 };
 
+function serializeCampaignEditor(editor) {
+  if (!editor) return "";
+  let out = "";
+  editor.childNodes.forEach(node => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      out += node.textContent;
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      if (node.classList.contains("product-chip")) {
+        const slug = node.dataset.slug || "";
+        const type = node.dataset.type || "card";
+        if (type === "image") out += ` [[PRODUCT_IMAGE:${slug}]] `;
+        else if (type === "products") out += ` [[PRODUCTS:${slug}]] `;
+        else out += ` [[PRODUCT:${slug}]] `;
+      } else if (node.tagName === "BR") {
+        out += "\n";
+      } else if (node.tagName === "DIV" || node.tagName === "P") {
+        out += serializeCampaignEditor(node) + "\n";
+      } else {
+        out += node.textContent || "";
+      }
+    }
+  });
+  return out.replace(/\n{3,}/g, "\n\n").trim();
+}
+
 function applyCampaignTemplate(templateId) {
   const form = document.querySelector("[data-campaign]");
   if (!form || !templateId || !campaignPresets[templateId]) return;
 
   const tpl = campaignPresets[templateId];
   const subjectInput = form.querySelector('[name="subject"]');
-  const bodyInput = form.querySelector('[name="body"]');
+  const editor = document.getElementById("campaign-body-editor");
+  const bodyHidden = document.querySelector("[data-body-hidden]");
 
-  if (subjectInput) subjectInput.value = tpl.subject;
-  if (bodyInput) bodyInput.value = tpl.body;
-
-  // Auto trigger preview
-  document.querySelector("[data-preview-btn]")?.click();
+  if (subjectInput) {
+    subjectInput.value = tpl.subject;
+    subjectInput.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  if (editor) editor.innerText = tpl.body;
+  if (bodyHidden) bodyHidden.value = tpl.body;
 }
 
 document.querySelector("[data-template-select]")?.addEventListener("change", (e) => {
@@ -773,6 +803,21 @@ document.querySelector("[data-apply-template]")?.addEventListener("click", () =>
   if (select && select.value) applyCampaignTemplate(select.value);
   else message("Vui lòng chọn một mẫu email từ danh sách.");
 });
+
+if (document.querySelector("[data-campaign]")) {
+  const campaignSubject = document.querySelector('[data-campaign] [name="subject"]');
+  const subjectPreview = document.querySelector("[data-subject-preview]");
+  if (campaignSubject && subjectPreview) {
+    const syncSubject = () => {
+      subjectPreview.textContent = campaignSubject.value.trim() || "Tiêu đề email";
+    };
+    campaignSubject.addEventListener("input", syncSubject);
+    syncSubject();
+  }
+
+  const selectedTemplate = document.querySelector("[data-template-select]")?.value || "flash_sale";
+  applyCampaignTemplate(selectedTemplate);
+}
 
 document.querySelectorAll("[data-tab-target]").forEach((tabBtn) => {
   tabBtn.addEventListener("click", () => {
@@ -795,7 +840,15 @@ document.querySelector("[data-preview-btn]")?.addEventListener("click", async ()
   if (!form || !container) return;
 
   const subject = form.querySelector('[name="subject"]')?.value?.trim();
-  const body = form.querySelector('[name="body"]')?.value?.trim();
+  const editor = document.getElementById("campaign-body-editor");
+  const bodyHidden = document.querySelector("[data-body-hidden]");
+  let body = "";
+  if (editor) {
+    body = serializeCampaignEditor(editor);
+    if (bodyHidden) bodyHidden.value = body;
+  } else {
+    body = bodyHidden?.value?.trim() || form.querySelector('[name="body"]')?.value?.trim() || "";
+  }
 
   if (!subject || !body) {
     message("Vui lòng nhập cả Tiêu đề và Nội dung để xem trước.");
@@ -1000,26 +1053,54 @@ document.querySelector("[data-product-picker-list]")?.addEventListener("click", 
     return;
   }
 
-  const form = document.querySelector("[data-campaign]");
-  const bodyInput = form?.querySelector('[name="body"]');
-  if (!bodyInput) return;
+  const editor = document.getElementById("campaign-body-editor");
+  const bodyHidden = document.querySelector("[data-body-hidden]");
   const mode = modal?.dataset.insertMode || "card";
-  const insertText = mode === "image" ? ` [[PRODUCT_IMAGE:${slug}]] ` : ` [[PRODUCT:${slug}]] `;
-  if (document.selection) {
-    bodyInput.focus();
-    const sel = document.selection.createRange();
-    sel.text = insertText;
-  } else if (bodyInput.selectionStart || bodyInput.selectionStart === 0) {
-    const startPos = bodyInput.selectionStart;
-    const endPos = bodyInput.selectionEnd;
-    bodyInput.value = bodyInput.value.substring(0, startPos) + insertText + bodyInput.value.substring(endPos, bodyInput.value.length);
-    bodyInput.selectionStart = startPos + insertText.length;
-    bodyInput.selectionEnd = startPos + insertText.length;
-  } else {
-    bodyInput.value += insertText;
+  const prod = (_productPickerCache || []).find(p => p.slug === slug);
+  if (editor) {
+    const wrap = document.createElement("div");
+    wrap.className = "product-chip";
+    wrap.contentEditable = "false";
+    wrap.dataset.slug = slug;
+    wrap.dataset.type = mode === "image" ? "image" : "card";
+    const imgUrl = escapeHtml(prod?.image_url || "/static/img/product-placeholder.svg");
+    const name = escapeHtml(prod?.name || slug);
+    const hasSale = prod && prod.sale_price != null && prod.sale_price < prod.price;
+    const price = prod
+      ? (hasSale
+          ? `<span style="text-decoration:line-through;color:#8a9a92;">${Number(prod.price).toLocaleString("vi-VN")}₫</span> <strong style="color:#d97706;">${Number(prod.sale_price).toLocaleString("vi-VN")}₫</strong>`
+          : `<strong style="color:#12372a;">${Number(prod.price).toLocaleString("vi-VN")}₫</strong>`)
+      : "";
+    if (mode === "image") {
+      // Kiểu 2: ảnh lớn nổi bật (giống ảnh rộng trong email)
+      wrap.style.cssText = "display:block;max-width:420px;margin:12px auto;padding:10px;border:1px solid #d8e2dc;border-radius:8px;background:#f8fbf9;text-align:center;";
+      wrap.innerHTML = `
+        <img src="${imgUrl}" alt="" style="display:block;width:100%;height:auto;max-height:260px;object-fit:cover;border-radius:6px;border:1px solid #e5e7eb;">
+        <div style="font-weight:600;color:#12372a;font-size:0.92rem;margin-top:8px;">${name}</div>
+        <div style="font-size:0.82rem;margin-top:2px;">${price}</div>
+        <div style="font-size:0.74rem;color:#7a8b82;margin-top:4px;">Ảnh lớn — sẽ hiển thị nổi bật trong email</div>
+      `;
+    } else {
+      // Kiểu 1: thẻ ngang (ảnh trái, tên/giá/CTA phải)
+      wrap.style.cssText = "display:flex;align-items:center;gap:12px;max-width:440px;margin:8px 0;padding:10px 12px;border:1px solid #d8e2dc;border-radius:8px;background:#f8fbf9;";
+      wrap.innerHTML = `
+        <img src="${imgUrl}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #e5e7eb;flex-shrink:0;">
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:600;color:#12372a;font-size:0.92rem;line-height:1.3;">${name}</div>
+          <div style="font-size:0.82rem;color:#5b6f64;margin-top:3px;">${price}</div>
+          <span style="display:inline-block;margin-top:6px;background:#12372a;color:#fff;font-size:0.74rem;padding:4px 10px;border-radius:4px;">Xem sản phẩm →</span>
+        </div>
+      `;
+    }
+    editor.appendChild(wrap);
+    editor.appendChild(document.createElement("br"));
+    if (bodyHidden) bodyHidden.value = serializeCampaignEditor(editor);
+    message(mode === "image" ? "Đã chèn khối ảnh lớn." : "Đã chèn thẻ sản phẩm.");
+  } else if (bodyHidden) {
+    const insertText = mode === "image" ? ` [[PRODUCT_IMAGE:${slug}]] ` : ` [[PRODUCT:${slug}]] `;
+    bodyHidden.value += insertText;
+    message(mode === "image" ? "Đã chèn ảnh sản phẩm." : "Đã chèn sản phẩm.");
   }
-  bodyInput.focus();
-  message(mode === "image" ? "Đã chèn ảnh sản phẩm vào nội dung email." : "Đã chèn thẻ sản phẩm vào nội dung email.");
   if (modal) {
     modal.style.display = "none";
     delete modal.dataset.insertMode;
@@ -1030,30 +1111,31 @@ document.querySelector("[data-product-picker-list]")?.addEventListener("click", 
 
 document.querySelector("[data-product-picker-insert-selected]")?.addEventListener("click", () => {
   const modal = document.querySelector("[data-product-picker-modal]");
-  const form = document.querySelector("[data-campaign]");
-  const bodyInput = form?.querySelector('[name="body"]');
-  if (!modal || !bodyInput) return;
+  const editor = document.getElementById("campaign-body-editor");
+  const bodyHidden = document.querySelector("[data-body-hidden]");
+  if (!modal) return;
   const selected = modal._selectedProducts || [];
   if (!selected.length) {
     message("Vui lòng chọn ít nhất một sản phẩm");
     return;
   }
   const insertText = ` [[PRODUCTS:${selected.join(",")}]] `;
-  if (document.selection) {
-    bodyInput.focus();
-    const sel = document.selection.createRange();
-    sel.text = insertText;
-  } else if (bodyInput.selectionStart || bodyInput.selectionStart === 0) {
-    const startPos = bodyInput.selectionStart;
-    const endPos = bodyInput.selectionEnd;
-    bodyInput.value = bodyInput.value.substring(0, startPos) + insertText + bodyInput.value.substring(endPos, bodyInput.value.length);
-    bodyInput.selectionStart = startPos + insertText.length;
-    bodyInput.selectionEnd = startPos + insertText.length;
-  } else {
-    bodyInput.value += insertText;
+  if (editor) {
+    const wrap = document.createElement("div");
+    wrap.className = "product-chip";
+    wrap.contentEditable = "false";
+    wrap.dataset.slug = selected.join(",");
+    wrap.dataset.type = "products";
+    wrap.style.cssText = "display:flex;align-items:center;gap:10px;max-width:420px;margin:8px 0;padding:10px 12px;border:1px solid #d8e2dc;border-radius:8px;background:#f4f7f5;";
+    wrap.innerHTML = `<div style="font-weight:600;color:#12372a;">📦 Đã chèn ${selected.length} sản phẩm (hiển thị dạng danh sách trong email)</div>`;
+    editor.appendChild(wrap);
+    editor.appendChild(document.createElement("br"));
+    if (bodyHidden) bodyHidden.value = serializeCampaignEditor(editor);
+    message(`Đã chèn ${selected.length} sản phẩm vào nội dung email.`);
+  } else if (bodyHidden) {
+    bodyHidden.value += insertText;
+    message(`Đã chèn ${selected.length} sản phẩm.`);
   }
-  bodyInput.focus();
-  message(`Đã chèn ${selected.length} sản phẩm xếp dọc vào nội dung email.`);
   modal.style.display = "none";
   delete modal.dataset.insertMode;
   delete modal.dataset.multiSelect;

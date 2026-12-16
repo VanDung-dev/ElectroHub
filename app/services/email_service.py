@@ -85,31 +85,42 @@ _PRODUCT_IMAGE_PLACEHOLDER_RE_ALT = re.compile(r"\[PRODUCT_IMAGE\s*:\s*([^\]]+)\
 _PRODUCT_IMG_PLACEHOLDER_RE = re.compile(r"\[\[IMG_PRODUCT\s*:\s*([^\]]+)\]\]", re.IGNORECASE)
 
 
+def _vnd(amount: int | float) -> str:
+    """Format a VND amount with Vietnamese thousands separators."""
+    return f"{int(amount):,}".replace(",", ".") + "₫"
+
+
+def _product_image_url(product: Product, site_url: str) -> str:
+    image_url = product.image_url or "/static/img/product-placeholder.svg"
+    if image_url.startswith("/"):
+        image_url = f"{site_url.rstrip('/')}{image_url}"
+    return image_url
+
+
+def _product_price_html(product: Product) -> str:
+    if product.sale_price is not None and product.sale_price < product.price:
+        return (
+            f'<span style="text-decoration: line-through; color: #627264; font-size: 14px;">{_vnd(product.price)}</span> '
+            f'<span style="color: #d97706; font-weight: 700; font-size: 16px;">{_vnd(product.sale_price)}</span>'
+        )
+    return f'<span style="font-weight: 700; font-size: 16px; color: #12372a;">{_vnd(product.price)}</span>'
+
+
 def _render_product_card_html(product: Product, site_url: str) -> str:
     product_url = f"{site_url.rstrip('/')}/products/{product.slug}"
-    image_url = product.image_url
-    if image_url and image_url.startswith("/"):
-        image_url = f"{site_url.rstrip('/')}{image_url}"
-
-    price_html = ""
-    if product.sale_price is not None and product.sale_price < product.price:
-        price_html = (
-            f'<span style="text-decoration: line-through; color: #627264; font-size: 14px;">{product.price:,}₫</span> '
-            f'<span style="color: #d97706; font-weight: 700; font-size: 16px;">{product.sale_price:,}₫</span>'
-        )
-    else:
-        price_html = f'<span style="font-weight: 700; font-size: 16px; color: #12372a;">{product.price:,}₫</span>'
+    image_url = _product_image_url(product, site_url)
+    price_html = _product_price_html(product)
 
     return f"""
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 6px 0; border: 1px solid #d8e2dc; border-radius: 8px; overflow: hidden;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 8px 0; border: 1px solid #d8e2dc; border-radius: 8px; overflow: hidden;">
   <tr>
-    <td style="width: 140px; padding: 12px; vertical-align: top;">
+    <td style="width: 132px; padding: 12px; vertical-align: top;">
       <a href="{product_url}" style="text-decoration: none;">
-        <img src="{image_url}" alt="{escape(product.name)}" width="116" style="display: block; width: 116px; height: 116px; object-fit: cover; border-radius: 6px; border: 1px solid #eaeaea;" />
+        <img src="{image_url}" alt="{escape(product.name)}" width="108" style="display: block; width: 108px; height: 108px; object-fit: cover; border-radius: 6px; border: 1px solid #eaeaea;" />
       </a>
     </td>
-    <td style="padding: 12px 16px 12px 8px; vertical-align: top;">
-      <p style="margin: 0 0 8px 0; font-size: 16px; font-weight: 600; color: #12372a;">
+    <td style="padding: 12px 16px 12px 6px; vertical-align: top;">
+      <p style="margin: 0 0 6px 0; font-size: 16px; font-weight: 600; color: #12372a; line-height: 1.35;">
         <a href="{product_url}" style="color: #12372a; text-decoration: none;">{escape(product.name)}</a>
       </p>
       <p style="margin: 0 0 12px 0;">{price_html}</p>
@@ -124,14 +135,19 @@ def _render_product_card_html(product: Product, site_url: str) -> str:
 
 def _render_product_image_html(product: Product, site_url: str) -> str:
     product_url = f"{site_url.rstrip('/')}/products/{product.slug}"
-    image_url = product.image_url
-    if image_url and image_url.startswith("/"):
-        image_url = f"{site_url.rstrip('/')}{image_url}"
+    image_url = _product_image_url(product, site_url)
+    price_html = _product_price_html(product)
     return (
-        f'<p style="text-align: center; margin: 6px 0;">'
+        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 10px 0;">'
+        f'<tr><td style="text-align: center;">'
         f'<a href="{product_url}" style="text-decoration: none;">'
-        f'<img src="{image_url}" alt="{escape(product.name)}" width="520" style="max-width: 100%; height: auto; border-radius: 8px; border: 1px solid #eaeaea;" />'
-        f'</a></p>'
+        f'<img src="{image_url}" alt="{escape(product.name)}" width="520" style="display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; border-radius: 8px; border: 1px solid #eaeaea;" />'
+        f'</a>'
+        f'<p style="margin: 10px 0 4px 0; font-size: 16px; font-weight: 600; color: #12372a;">'
+        f'<a href="{product_url}" style="color: #12372a; text-decoration: none;">{escape(product.name)}</a></p>'
+        f'<p style="margin: 0 0 8px 0;">{price_html}</p>'
+        f'<a href="{product_url}" style="display: inline-block; background-color: #12372a; color: #ffffff; text-decoration: none; padding: 8px 16px; border-radius: 4px; font-size: 14px; font-weight: 600;">Xem sản phẩm →</a>'
+        f'</td></tr></table>'
     )
 
 

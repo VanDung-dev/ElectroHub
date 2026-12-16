@@ -37,58 +37,62 @@
 
       <!-- Tab 1: Soạn chiến dịch -->
       <section data-tab-pane="campaign">
-        <div style="display: flex; flex-direction: column; gap: 24px; width: 100%;">
-          <form data-campaign class="form-card" style="margin: 0; max-width: 100%; width: 100%; box-sizing: border-box;">
-            <h2 style="font-size: 1.15rem; margin-top: 0;">Soạn nội dung chiến dịch</h2>
-            <p style="font-size: 0.88rem; color: var(--muted); margin: 0 0 16px;">Email sẽ tự động được định dạng HTML chuẩn thương hiệu ElectroHub và gửi kèm link hủy đăng ký riêng biệt cho từng người nhận.</p>
-            
-            <div style="background: #f4f7f5; border: 1px solid #d8e2dc; border-radius: 6px; padding: 12px 14px; margin-bottom: 18px;">
-              <label for="template-select" style="font-weight: 600; font-size: 0.88rem; color: #12372a; margin-bottom: 6px; display: block;">
-                Chọn mẫu email có sẵn (Email Templates):
-              </label>
-              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                <select id="template-select" data-template-select style="flex: 1; min-height: 40px; padding: 8px; border: 1px solid #b8c4c4; border-radius: 4px; font: inherit; background: #fff;">
-                  <option value="">-- Chọn một mẫu có sẵn để điền nhanh --</option>
-                  <option value="flash_sale">Khuyến mãi / Flash Sale cuối tuần</option>
-                  <option value="new_arrival">Hàng mới về / Sản phẩm mới</option>
-                  <option value="voucher_gift">Tặng mã giảm giá tri ân khách hàng</option>
-                  <option value="store_notice">Thông báo cửa hàng / Dịch vụ & Bảo hành</option>
+        <style>
+          #campaign-body-editor:empty:before { content: attr(data-placeholder); color: #9aa8a1; pointer-events: none; }
+          #campaign-body-editor:focus { outline: 2px solid #cfe3d8; outline-offset: 4px; border-radius: 4px; }
+          #campaign-body-editor .product-chip { user-select: none; }
+        </style>
+        <form data-campaign>
+          <!-- Thanh công cụ gọn phía trên -->
+          <div class="form-card" style="position: relative; margin: 0 0 20px; padding: 14px 16px; box-sizing: border-box;">
+            <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
+              <div style="flex: 1 1 210px; min-width: 180px;">
+                <label style="font-size: 0.82rem; margin-bottom: 4px;">Mẫu email có sẵn</label>
+                <select id="template-select" data-template-select style="width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid #b8c4c4; border-radius: 6px; font: inherit; background: #fff;">
+                  <option value="flash_sale">Khuyến mãi / Giảm giá cuối tuần</option>
+                  <option value="new_arrival">Thông báo hàng mới về</option>
+                  <option value="voucher_gift">Tặng mã giảm giá tri ân</option>
+                  <option value="store_notice">Thông báo cửa hàng / bảo hành</option>
                 </select>
-                <button type="button" data-apply-template class="button-light" style="padding: 8px 14px; font-size: 0.86rem;">Nạp mẫu</button>
               </div>
-              <p style="font-size: 0.8rem; color: var(--muted); margin: 6px 0 0 0;">Chọn mẫu để tự động điền tiêu đề &amp; nội dung, sau đó bạn chỉ cần chỉnh sửa số liệu là xong.</p>
-            </div>
-
-            <label>Tiêu đề email (Subject)
-              <input name="subject" required maxlength="160" placeholder="Ví dụ: Ưu đãi cuối tuần: Giảm 20% linh kiện vi điều khiển & cảm biến">
-            </label>
-            
-            <label>Nội dung thông điệp
-              <textarea name="body" required minlength="10" maxlength="5000" rows="10" placeholder="Nhập nội dung chiến dịch gửi tới khách hàng..."></textarea>
-            </label>
-
-            <div style="display: flex; gap: 12px; margin-top: 8px; flex-wrap: wrap; align-items: center;">
-              <button type="button" data-insert-product class="button-light">Chèn thẻ sản phẩm</button>
-              <button type="button" data-insert-product-image class="button-light">Chèn ảnh sản phẩm</button>
-              <button type="button" data-insert-products-multi class="button-light">Chèn nhiều sản phẩm</button>
-              <span style="font-size: 0.8rem; color: var(--muted);">Cú pháp: <code>[[PRODUCT:slug]]</code>, <code>[[PRODUCT_IMAGE:slug]]</code> hoặc <code>[[PRODUCTS:a,b,c]]</code></span>
-            </div>
-            
-            <div style="display: flex; gap: 12px; margin-top: 8px; flex-wrap: wrap;">
-              <button type="submit">Gửi email marketing</button>
-              <button type="button" data-preview-btn class="button-light">Xem trước (Preview)</button>
-            </div>
-            <p data-message role="status" aria-live="polite"></p>
-          </form>
-
-          <div class="form-card" style="margin: 0; max-width: 100%; width: 100%; box-sizing: border-box; background: #fff;">
-            <h3 style="margin-top: 0; margin-bottom: 0; font-size: 1.05rem;">Khung xem trước trực tiếp (Preview)</h3>
-            <p style="font-size: 0.84rem; color: var(--muted); margin-top: 4px; margin-bottom: 0;">Bấm "Xem trước" để hiển thị mô phỏng email khách hàng nhận được.</p>
-            <div data-preview-container class="preview-pane" style="width: 100%; box-sizing: border-box; min-height: 960px; height: 960px;">
-              <p style="color: var(--muted); text-align: center; margin-top: 60px; font-size: 0.88rem;">Chưa có bản xem trước.<br>Nhập tiêu đề, nội dung và nhấn "Xem trước".</p>
+              <div style="flex: 2 1 320px; min-width: 220px;">
+                <label style="font-size: 0.82rem; margin-bottom: 4px;">Tiêu đề email</label>
+                <input name="subject" required maxlength="160" placeholder="Ví dụ: Giảm giá cuối tuần cho linh kiện điện tử" style="width: 100%;">
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" data-insert-product class="button-light">+ Thẻ sản phẩm</button>
+                <button type="button" data-insert-product-image class="button-light">+ Ảnh lớn</button>
+              </div>
+              <button type="submit">Gửi email</button>
             </div>
           </div>
-        </div>
+
+          <!-- Email: chính là bản xem trước và là nơi chỉnh sửa -->
+          <div style="display: flex; justify-content: center;">
+            <div style="width: 100%; max-width: 640px;">
+              <div style="background: #f4f6f5; padding: 20px; border-radius: 10px; border: 1px solid #d8e2dc;">
+                <div style="background: #fff; border-radius: 8px; overflow: hidden; border: 1px solid #d8e2dc; box-shadow: 0 8px 24px rgba(18,55,42,0.06);">
+                  <div style="background: #12372a; padding: 26px 28px; text-align: center;">
+                    <span style="color: #fff; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; display: inline-block;">ElectroHub<span style="display: block; font-size: 11px; font-weight: 600; color: #9fd3b8; letter-spacing: 0.15em; margin-top: 4px;">LINH KIỆN &amp; THIẾT BỊ</span></span>
+                  </div>
+                  <div style="padding: 32px 28px;">
+                    <h1 data-subject-preview style="font-size: 22px; color: #12372a; margin: 0 0 20px;">Tiêu đề email</h1>
+                    <div id="campaign-body-editor" contenteditable="true" data-placeholder="Bấm vào đây để viết hoặc sửa nội dung email…" style="font-size: 15px; color: #333333; line-height: 1.6; min-height: 280px;"></div>
+                    <div style="text-align: center; margin-top: 30px;">
+                      <span style="display: inline-block; background: #12372a; color: #fff; font-weight: 600; font-size: 15px; padding: 12px 28px; border-radius: 6px; text-decoration: none;">Xem sản phẩm tại ElectroHub →</span>
+                    </div>
+                  </div>
+                  <div style="background: #fbfcfb; padding: 22px 28px; text-align: center; border-top: 1px solid #eaeaea; font-size: 13px; color: #627264;">
+                    <p style="margin: 0 0 10px;"><strong>ElectroHub</strong> — Thế giới thiết bị và linh kiện điện tử.</p>
+                    <p style="margin: 0 0 10px;">Bạn nhận được thư này vì đã đăng ký nhận tin tại electrohub.vn.</p>
+                    <p style="margin: 0;">Hủy nhận email marketing bất kỳ lúc nào.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <textarea name="body" data-body-hidden hidden maxlength="5000"></textarea>
+        </form>
       </section>
 
       <!-- Tab 2: Danh sách người đăng ký -->
