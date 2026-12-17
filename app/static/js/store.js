@@ -23,6 +23,36 @@ const formMessage = (form, text) => {
     if (node) node.textContent = text;
 };
 
+const stopResendCountdown = form => {
+    if (!form) return;
+    if (form._resendTimer) {
+        clearInterval(form._resendTimer);
+        form._resendTimer = null;
+    }
+};
+
+const startResendCountdown = (form, selector, seconds) => {
+    const button = form?.querySelector(selector);
+    if (!button) return;
+    stopResendCountdown(form);
+    let left = Math.max(1, Math.round(Number(seconds) || 30));
+    const render = () => {
+        if (left <= 0) {
+            stopResendCountdown(form);
+            button.disabled = false;
+            button.textContent = "Gửi lại mã";
+            return;
+        }
+        button.disabled = true;
+        button.textContent = `Gửi lại sau ${left}s`;
+    };
+    render();
+    form._resendTimer = setInterval(() => {
+        left -= 1;
+        render();
+    }, 1000);
+};
+
 function popPaymentTab() {
     const tab = window.open("about:blank", "_blank");
     if (tab) {
@@ -540,6 +570,11 @@ if (registerForm && registerVerifyForm) {
             registerVerifyForm.querySelector("[data-verify-email]").textContent = result.email;
             registerVerifyForm.querySelector("[name='code']").focus();
             formMessage(registerVerifyForm, result.detail);
+            startResendCountdown(
+                registerVerifyForm,
+                "[data-resend-code]",
+                result.resend_after_seconds
+            );
         } catch (error) {
             formMessage(registerForm, error.message);
         } finally {
@@ -549,7 +584,7 @@ if (registerForm && registerVerifyForm) {
 
     registerVerifyForm.addEventListener("submit", async event => {
         event.preventDefault();
-        const submit = registerVerifyForm.querySelector("button");
+        const submit = registerVerifyForm.querySelector("[data-verify-submit]");
         if (!pendingRegistration) {
             formMessage(registerVerifyForm, "Phiên đăng ký đã hết. Vui lòng quay lại và nhập lại thông tin.");
             return;
@@ -570,23 +605,31 @@ if (registerForm && registerVerifyForm) {
         }
     });
 
-    registerVerifyForm.querySelector("[data-resend-code]")?.addEventListener("click", async event => {
-        if (!pendingRegistration) return;
-        event.currentTarget.disabled = true;
-        try {
-            const result = await request("/api/v1/auth/register", {
-                method: "POST",
-                body: JSON.stringify(pendingRegistration)
-            });
-            formMessage(registerVerifyForm, result.detail);
-        } catch (error) {
-            formMessage(registerVerifyForm, error.message);
-        } finally {
-            event.currentTarget.disabled = false;
-        }
-    });
+    registerVerifyForm
+        .querySelector("[data-resend-code]")
+        ?.addEventListener("click", async event => {
+            if (!pendingRegistration) return;
+            const button = event.currentTarget;
+            button.disabled = true;
+            try {
+                const result = await request("/api/v1/auth/register", {
+                    method: "POST",
+                    body: JSON.stringify(pendingRegistration)
+                });
+                formMessage(registerVerifyForm, result.detail);
+                startResendCountdown(
+                    registerVerifyForm,
+                    "[data-resend-code]",
+                    result.resend_after_seconds
+                );
+            } catch (error) {
+                formMessage(registerVerifyForm, error.message);
+                if (!registerVerifyForm._resendTimer) button.disabled = false;
+            }
+        });
 
     registerVerifyForm.querySelector("[data-back-register]")?.addEventListener("click", () => {
+        stopResendCountdown(registerVerifyForm);
         registerVerifyForm.reset();
         registerVerifyForm.hidden = true;
         registerForm.hidden = false;
@@ -617,6 +660,7 @@ if (forgotForm && resetForm) {
             resetForm.querySelector("[data-reset-email]").textContent = email;
             resetForm.querySelector("[name='code']").focus();
             formMessage(resetForm, result.detail);
+            startResendCountdown(resetForm, "[data-resend-reset]", result.resend_after_seconds);
         } catch (error) {
             formMessage(forgotForm, error.message);
         } finally {
@@ -635,7 +679,7 @@ if (forgotForm && resetForm) {
             formMessage(resetForm, "Phiên đặt lại đã hết. Vui lòng quay lại nhập email.");
             return;
         }
-        const submit = resetForm.querySelector("button");
+        const submit = resetForm.querySelector("[data-reset-submit]");
         submit.disabled = true;
         try {
             const result = await request("/api/v1/auth/password/reset", {
@@ -653,7 +697,31 @@ if (forgotForm && resetForm) {
         }
     });
 
+    resetForm
+        .querySelector("[data-resend-reset]")
+        ?.addEventListener("click", async event => {
+            if (!resetEmail) return;
+            const button = event.currentTarget;
+            button.disabled = true;
+            try {
+                const result = await request("/api/v1/auth/password/forgot", {
+                    method: "POST",
+                    body: JSON.stringify({ email: resetEmail })
+                });
+                formMessage(resetForm, result.detail);
+                startResendCountdown(
+                    resetForm,
+                    "[data-resend-reset]",
+                    result.resend_after_seconds
+                );
+            } catch (error) {
+                formMessage(resetForm, error.message);
+                if (!resetForm._resendTimer) button.disabled = false;
+            }
+        });
+
     resetForm.querySelector("[data-back-forgot]")?.addEventListener("click", () => {
+        stopResendCountdown(resetForm);
         resetForm.reset();
         resetForm.hidden = true;
         forgotForm.hidden = false;

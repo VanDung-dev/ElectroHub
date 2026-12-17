@@ -15,7 +15,7 @@ from app.models.verification import VerificationCode
 Purpose = Literal["register", "reset"]
 
 CODE_TTL_MINUTES = 10
-RESEND_COOLDOWN_SECONDS = 60
+RESEND_COOLDOWN_SECONDS = 30
 MAX_ATTEMPTS = 5
 
 INVALID_CODE_MESSAGE = "Mã xác thực không đúng hoặc đã hết hạn. Vui lòng yêu cầu mã mới."

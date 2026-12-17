@@ -149,7 +149,7 @@ python -m pytest -v
 
 ## ⚙️ 7. Xác thực email & thông báo đơn hàng
 
-Đăng ký tài khoản và quên mật khẩu đều dùng mã xác thực 6 số gửi qua email. Mã chỉ dùng một lần, hết hạn sau 10 phút, giới hạn 5 lần nhập sai và có thời gian chờ 60 giây giữa hai lần gửi.
+Đăng ký tài khoản và quên mật khẩu đều dùng mã xác thực 6 số gửi qua email. Mã chỉ dùng một lần, hết hạn sau 10 phút, giới hạn 5 lần nhập sai và có thời gian chờ 30 giây giữa hai lần gửi.
 
 Khi chạy Docker, mọi email được giữ tại Mailpit thay vì gửi ra ngoài:
 
