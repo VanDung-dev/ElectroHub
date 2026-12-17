@@ -5,6 +5,7 @@ from app.models.payment import Payment
 from app.models.product import Product, ProductImage
 from app.models.refund import Refund
 from app.models.user import User
+from app.models.verification import VerificationCode
 from app.models.voucher import Voucher
 
 __all__ = [
@@ -18,5 +19,6 @@ __all__ = [
     "ProductImage",
     "Refund",
     "User",
+    "VerificationCode",
     "Voucher",
 ]

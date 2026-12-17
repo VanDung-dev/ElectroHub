@@ -53,6 +53,149 @@ def get_unsubscribe_url(email: str) -> str:
     return f"{settings.site_url.rstrip('/')}/newsletter/unsubscribe?{urlencode({'token': token})}"
 
 
+def render_verification_email(
+    code: str, purpose: str, expires_minutes: int = 10
+) -> tuple[str, str]:
+    """Render the 6-digit email used for registration and password reset."""
+    settings = get_settings()
+    site_url = settings.site_url.rstrip("/")
+    if purpose == "reset":
+        heading = "Đặt lại mật khẩu ElectroHub"
+        intro = "Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn."
+        note = "Nhập mã này trong trang quên mật khẩu để tạo mật khẩu mới."
+        subject = "[ElectroHub] Mã xác thực đặt lại mật khẩu"
+    else:
+        heading = "Xác thực tài khoản ElectroHub"
+        intro = "Chào mừng bạn! Chỉ còn một bước nữa để hoàn tất đăng ký tài khoản."
+        note = "Nhập mã này trong trang đăng ký để kích hoạt tài khoản."
+        subject = "[ElectroHub] Mã xác thực đăng ký tài khoản"
+
+    template = _jinja_env.get_template("emails/verification_code.html")
+    html_content = template.render(
+        site_url=site_url,
+        subject=subject,
+        heading=heading,
+        intro=intro,
+        note=note,
+        code=code,
+        expires_minutes=expires_minutes,
+    )
+    text_content = (
+        f"{heading}\n\n{intro}\n\nMã xác thực: {code}\n"
+        f"Mã có hiệu lực trong {expires_minutes} phút và chỉ dùng được một lần.\n\n"
+        f"{note}\n\nNếu bạn không thực hiện yêu cầu này, hãy bỏ qua email.\n"
+    )
+    return text_content, html_content
+
+
+def send_verification_code_background(email: str, code: str, purpose: str) -> None:
+    try:
+        text_content, html_content = render_verification_email(code, purpose)
+        subject = (
+            "[ElectroHub] Mã xác thực đặt lại mật khẩu"
+            if purpose == "reset"
+            else "[ElectroHub] Mã xác thực đăng ký tài khoản"
+        )
+        send_smtp_message(
+            to_email=email,
+            subject=subject,
+            text_content=text_content,
+            html_content=html_content,
+        )
+    except Exception as exc:
+        logger.error("Failed to send %s verification code to %s: %s", purpose, email, exc)
+
+
+ORDER_STATUS_LABELS = {
+    "pending": "Chờ xác nhận",
+    "confirmed": "Đã xác nhận",
+    "shipping": "Đang giao hàng",
+    "done": "Đã giao thành công",
+    "cancelled": "Đã hủy",
+}
+
+ORDER_STATUS_NOTES = {
+    "pending": "Cửa hàng sẽ sớm xác nhận và chuẩn bị đơn hàng cho bạn.",
+    "confirmed": "Đơn hàng đã được xác nhận và đang được chuẩn bị.",
+    "shipping": "Đơn hàng đang trên đường tới bạn. Vui lòng để ý điện thoại từ đơn vị vận chuyển.",
+    "done": "Cảm ơn bạn đã mua sắm tại ElectroHub. Hẹn gặp lại bạn lần sau!",
+    "cancelled": "Đơn hàng đã bị hủy. Nếu bạn đã thanh toán, yêu cầu hoàn tiền đang được xử lý.",
+}
+
+
+def render_order_status_email(
+    customer_name: str,
+    code: str,
+    status: str,
+    total: int,
+    items: list[dict],
+    site_url: str | None = None,
+) -> tuple[str, str]:
+    settings = get_settings() if site_url is None else None
+    base = (site_url or (settings.site_url if settings else "")).rstrip("/")
+    status_label = ORDER_STATUS_LABELS.get(status, status)
+    note = ORDER_STATUS_NOTES.get(status, "Bạn có thể theo dõi đơn hàng bất kỳ lúc nào.")
+    tracking_url = f"{base}/cart/tracking?code={code}"
+    subject = f"[ElectroHub] Đơn {code}: {status_label}"
+
+    rendered_items = [
+        {
+            "name": item.get("name", "Sản phẩm"),
+            "qty": int(item.get("qty", 0)),
+            "line_total": _vnd(int(item.get("line_total", 0))),
+        }
+        for item in items
+    ]
+
+    template = _jinja_env.get_template("emails/order_status.html")
+    html_content = template.render(
+        site_url=base,
+        subject=subject,
+        heading=f"Đơn hàng {code} · {status_label}",
+        customer_name=customer_name or "bạn",
+        code=code,
+        status_label=status_label,
+        total=_vnd(total),
+        items=rendered_items,
+        tracking_url=tracking_url,
+        note=note,
+    )
+    item_lines = "\n".join(
+        f"- {item['name']} × {item['qty']} — {item['line_total']}" for item in rendered_items
+    )
+    text_content = (
+        f"Xin chào {customer_name or 'bạn'},\n\n"
+        f"Đơn hàng {code} vừa được cập nhật: {status_label}.\n"
+        f"Tổng thanh toán: {_vnd(total)}\n\n"
+        f"{item_lines}\n\n"
+        f"Theo dõi đơn hàng: {tracking_url}\n\n{note}\n"
+    )
+    return text_content, html_content
+
+
+def send_order_status_background(
+    email: str,
+    customer_name: str,
+    code: str,
+    status: str,
+    total: int,
+    items: list[dict],
+) -> None:
+    try:
+        text_content, html_content = render_order_status_email(
+            customer_name, code, status, total, items
+        )
+        status_label = ORDER_STATUS_LABELS.get(status, status)
+        send_smtp_message(
+            to_email=email,
+            subject=f"[ElectroHub] Đơn {code}: {status_label}",
+            text_content=text_content,
+            html_content=html_content,
+        )
+    except Exception as exc:
+        logger.error("Failed to send order %s status email to %s: %s", code, email, exc)
+
+
 def render_welcome_email(email: str) -> tuple[str, str]:
     """Generate plain text and responsive HTML for the welcome email."""
     settings = get_settings()
@@ -142,12 +285,12 @@ def _render_product_image_html(product: Product, site_url: str) -> str:
         f'<tr><td style="text-align: center;">'
         f'<a href="{product_url}" style="text-decoration: none;">'
         f'<img src="{image_url}" alt="{escape(product.name)}" width="520" style="display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; border-radius: 8px; border: 1px solid #eaeaea;" />'
-        f'</a>'
+        f"</a>"
         f'<p style="margin: 10px 0 4px 0; font-size: 16px; font-weight: 600; color: #12372a;">'
         f'<a href="{product_url}" style="color: #12372a; text-decoration: none;">{escape(product.name)}</a></p>'
         f'<p style="margin: 0 0 8px 0;">{price_html}</p>'
         f'<a href="{product_url}" style="display: inline-block; background-color: #12372a; color: #ffffff; text-decoration: none; padding: 8px 16px; border-radius: 4px; font-size: 14px; font-weight: 600;">Xem sản phẩm →</a>'
-        f'</td></tr></table>'
+        f"</td></tr></table>"
     )
 
 
@@ -211,14 +354,14 @@ def _process_product_placeholders(body: str, site_url: str) -> str:
                     card = _render_product_card_html(product, site_url)
                     # Remove margins for tight vertical layout
                     card = card.replace('style="margin: 12px 0; ', 'style="margin: 4px 0; ')
-                    card = card.replace('margin: 12px 0;', 'margin: 4px 0;')
+                    card = card.replace("margin: 12px 0;", "margin: 4px 0;")
                     cards.append(card)
                 except Exception:
                     continue
         if not cards:
             return match.group(0)
         # Render stacked vertically with minimal spacing
-        stack_html = '<div style="margin: 8px 0;">' + "\n".join(cards) + '</div>'
+        stack_html = '<div style="margin: 8px 0;">' + "\n".join(cards) + "</div>"
         return stack_html
 
     body = products_list_re.sub(replace_products_list, body)
@@ -245,13 +388,17 @@ def _format_campaign_paragraphs(body: str, site_url: str | None = None) -> tuple
             # For HTML blocks, don't add extra <br> tags
             formatted.append(Markup(p_stripped))
         else:
-            formatted.append(Markup("<br>\n".join(str(escape(line)) for line in p_stripped.split("\n"))))
+            formatted.append(
+                Markup("<br>\n".join(str(escape(line)) for line in p_stripped.split("\n")))
+            )
     if not formatted and normalized:
         # Fallback
         if re.search(r"<(table|div|img|a)\b", normalized, re.IGNORECASE):
             formatted = [Markup(normalized)]
         else:
-            formatted = [Markup("<br>\n".join(str(escape(line)) for line in normalized.split("\n")))]
+            formatted = [
+                Markup("<br>\n".join(str(escape(line)) for line in normalized.split("\n")))
+            ]
     return normalized, formatted
 
 
@@ -266,7 +413,9 @@ def render_campaign_email(
     settings = get_settings()
     site_url = settings.site_url.rstrip("/")
     unsub_url = get_unsubscribe_url(email)
-    normalized_body, formatted_paragraphs = precomputed or _format_campaign_paragraphs(body, site_url)
+    normalized_body, formatted_paragraphs = precomputed or _format_campaign_paragraphs(
+        body, site_url
+    )
 
     template = _jinja_env.get_template("emails/campaign.html")
     html_content = template.render(

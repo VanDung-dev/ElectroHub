@@ -18,6 +18,11 @@ const message = text => {
     if (node) node.textContent = text;
 };
 
+const formMessage = (form, text) => {
+    const node = form?.querySelector("[data-message]");
+    if (node) node.textContent = text;
+};
+
 function popPaymentTab() {
     const tab = window.open("about:blank", "_blank");
     if (tab) {
@@ -416,7 +421,7 @@ document.querySelector("[data-staff-orders]")?.addEventListener("change", async 
                 status: select.value
             })
         });
-        message("Đã cập nhật trạng thái đơn hàng.");
+        message("Đã cập nhật trạng thái đơn hàng và gửi email thông báo cho khách.");
     } catch (error) {
         message(error.message);
         loadStaffOrders(document.querySelector("[data-order-filter]")?.value || "");
@@ -507,32 +512,159 @@ document.querySelector("[data-login]")?.addEventListener("submit", async event =
     }
 });
 
-document.querySelector("[data-register]")?.addEventListener("submit", async event => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = Object.fromEntries(new FormData(form));
-    if (data.password !== data.confirm_password) {
-        message("Mật khẩu nhập lại chưa khớp.");
-        return;
-    }
-    delete data.confirm_password;
-    const newsletterCb = form.querySelector("input[name='is_subscribed_newsletter']");
-    data.is_subscribed_newsletter = newsletterCb ? newsletterCb.checked : false;
-    const submit = form.querySelector("button");
-    submit.disabled = true;
-    try {
-        await request("/api/v1/auth/register", {
-            method: "POST",
-            body: JSON.stringify(data)
-        });
-        location.href = "/account/login?registered=1";
-    } catch (error) {
-        message(error.message);
-        submit.disabled = false;
-    }
-});
+const registerForm = document.querySelector("[data-register]");
+const registerVerifyForm = document.querySelector("[data-register-verify]");
+let pendingRegistration = null;
+
+if (registerForm && registerVerifyForm) {
+    registerForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const data = Object.fromEntries(new FormData(registerForm));
+        if (data.password !== data.confirm_password) {
+            formMessage(registerForm, "Mật khẩu nhập lại chưa khớp.");
+            return;
+        }
+        delete data.confirm_password;
+        const newsletterCb = registerForm.querySelector("input[name='is_subscribed_newsletter']");
+        data.is_subscribed_newsletter = newsletterCb ? newsletterCb.checked : false;
+        const submit = registerForm.querySelector("button");
+        submit.disabled = true;
+        try {
+            const result = await request("/api/v1/auth/register", {
+                method: "POST",
+                body: JSON.stringify(data)
+            });
+            pendingRegistration = data;
+            registerForm.hidden = true;
+            registerVerifyForm.hidden = false;
+            registerVerifyForm.querySelector("[data-verify-email]").textContent = result.email;
+            registerVerifyForm.querySelector("[name='code']").focus();
+            formMessage(registerVerifyForm, result.detail);
+        } catch (error) {
+            formMessage(registerForm, error.message);
+        } finally {
+            submit.disabled = false;
+        }
+    });
+
+    registerVerifyForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const submit = registerVerifyForm.querySelector("button");
+        if (!pendingRegistration) {
+            formMessage(registerVerifyForm, "Phiên đăng ký đã hết. Vui lòng quay lại và nhập lại thông tin.");
+            return;
+        }
+        submit.disabled = true;
+        try {
+            await request("/api/v1/auth/register/verify", {
+                method: "POST",
+                body: JSON.stringify({
+                    email: pendingRegistration.email,
+                    code: new FormData(registerVerifyForm).get("code")
+                })
+            });
+            location.href = "/account/login?registered=1";
+        } catch (error) {
+            formMessage(registerVerifyForm, error.message);
+            submit.disabled = false;
+        }
+    });
+
+    registerVerifyForm.querySelector("[data-resend-code]")?.addEventListener("click", async event => {
+        if (!pendingRegistration) return;
+        event.currentTarget.disabled = true;
+        try {
+            const result = await request("/api/v1/auth/register", {
+                method: "POST",
+                body: JSON.stringify(pendingRegistration)
+            });
+            formMessage(registerVerifyForm, result.detail);
+        } catch (error) {
+            formMessage(registerVerifyForm, error.message);
+        } finally {
+            event.currentTarget.disabled = false;
+        }
+    });
+
+    registerVerifyForm.querySelector("[data-back-register]")?.addEventListener("click", () => {
+        registerVerifyForm.reset();
+        registerVerifyForm.hidden = true;
+        registerForm.hidden = false;
+        formMessage(registerVerifyForm, "");
+        formMessage(registerForm, "");
+        registerForm.querySelector("[name='name']").focus();
+    });
+}
+
+const forgotForm = document.querySelector("[data-forgot]");
+const resetForm = document.querySelector("[data-reset]");
+let resetEmail = null;
+
+if (forgotForm && resetForm) {
+    forgotForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const submit = forgotForm.querySelector("button");
+        submit.disabled = true;
+        const email = new FormData(forgotForm).get("email");
+        try {
+            const result = await request("/api/v1/auth/password/forgot", {
+                method: "POST",
+                body: JSON.stringify({ email })
+            });
+            resetEmail = email;
+            forgotForm.hidden = true;
+            resetForm.hidden = false;
+            resetForm.querySelector("[data-reset-email]").textContent = email;
+            resetForm.querySelector("[name='code']").focus();
+            formMessage(resetForm, result.detail);
+        } catch (error) {
+            formMessage(forgotForm, error.message);
+        } finally {
+            submit.disabled = false;
+        }
+    });
+
+    resetForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const data = Object.fromEntries(new FormData(resetForm));
+        if (data.new_password !== data.confirm_password) {
+            formMessage(resetForm, "Mật khẩu nhập lại chưa khớp.");
+            return;
+        }
+        if (!resetEmail) {
+            formMessage(resetForm, "Phiên đặt lại đã hết. Vui lòng quay lại nhập email.");
+            return;
+        }
+        const submit = resetForm.querySelector("button");
+        submit.disabled = true;
+        try {
+            const result = await request("/api/v1/auth/password/reset", {
+                method: "POST",
+                body: JSON.stringify({
+                    email: resetEmail,
+                    code: data.code,
+                    new_password: data.new_password
+                })
+            });
+            location.href = `/account/login?reset=1&message=${encodeURIComponent(result.detail)}`;
+        } catch (error) {
+            formMessage(resetForm, error.message);
+            submit.disabled = false;
+        }
+    });
+
+    resetForm.querySelector("[data-back-forgot]")?.addEventListener("click", () => {
+        resetForm.reset();
+        resetForm.hidden = true;
+        forgotForm.hidden = false;
+        formMessage(resetForm, "");
+        formMessage(forgotForm, "");
+        forgotForm.querySelector("[name='email']").focus();
+    });
+}
 
 if (document.querySelector("[data-login]") && new URLSearchParams(location.search).get("registered") === "1") message("Tạo tài khoản thành công. Vui lòng đăng nhập để mua hàng.");
+if (document.querySelector("[data-login]") && new URLSearchParams(location.search).get("reset") === "1") message(new URLSearchParams(location.search).get("message") || "Mật khẩu đã được đặt lại. Vui lòng đăng nhập.");
 
 document.querySelector("[data-checkout]")?.addEventListener("change", event => {
     if (event.target.name === "payment_method") renderPaymentConversion(checkoutTotal, checkoutVatPercent);

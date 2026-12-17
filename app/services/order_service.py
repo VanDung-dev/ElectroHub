@@ -473,6 +473,13 @@ def update_order_status(
     return _order_response(db, order)
 
 
+def get_order_owner_email(db: Session, code: str) -> str | None:
+    order = db.scalar(select(Order).where(Order.code == code.strip().upper()))
+    if order is None:
+        return None
+    return db.scalar(select(User.email).where(User.id == order.user_id))
+
+
 def cancel_order(db: Session, code: str, user: User, reason: str | None = None) -> OrderResponse:
     order = db.scalar(
         select(Order)

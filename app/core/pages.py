@@ -151,6 +151,7 @@ PAGE_TEMPLATES = {
     "/cart/tracking": "cart/tracking.html",
     "/account/login": "auth/login.html",
     "/account/register": "auth/register.html",
+    "/account/forgot-password": "auth/forgot_password.html",
     "/account": "account/profile.html",
     "/account/orders": "account/orders.html",
     "/manager": "admin/dashboard.html",
@@ -178,6 +179,10 @@ PAGE_META = {
     "/account/register": (
         "Tạo tài khoản | ElectroHub",
         "Đăng ký tài khoản ElectroHub để đặt hàng.",
+    ),
+    "/account/forgot-password": (
+        "Quên mật khẩu | ElectroHub",
+        "Đặt lại mật khẩu tài khoản ElectroHub bằng mã xác thực gửi qua email.",
     ),
     "/account": (
         "Tài khoản của tôi | ElectroHub",

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 
 from app.core.deps import CurrentUser, DbSession, require_admin
@@ -18,13 +18,25 @@ from app.schemas.auth import (
     CsrfResponse,
     DetailResponse,
     LoginRequest,
+    PasswordForgotRequest,
+    PasswordResetRequest,
     RegisterRequest,
     ToggleUserBlockRequest,
     UpdateProfileRequest,
     UpdateUserRoleRequest,
     UserResponse,
+    VerificationSentResponse,
+    VerifyEmailRequest,
 )
-from app.services.auth_service import authenticate, create_user
+from app.services.auth_service import (
+    authenticate,
+    request_password_reset_code,
+    request_registration_code,
+    reset_password,
+    verify_registration,
+)
+from app.services.email_service import send_verification_code_background
+from app.services.verification_service import CODE_TTL_MINUTES, RESEND_COOLDOWN_SECONDS
 
 router = APIRouter(
     prefix="/api/v1/auth",
@@ -40,15 +52,70 @@ def csrf(request: Request, response: Response):
 
 @router.post(
     "/register",
+    response_model=VerificationSentResponse,
+    status_code=202,
+    responses={409: {"model": DetailResponse}, 429: {"model": DetailResponse}},
+)
+def register(data: RegisterRequest, background_tasks: BackgroundTasks, db: DbSession):
+    """Gửi mã xác thực 6 số; tài khoản chỉ được tạo sau khi mã được xác nhận."""
+    email = str(data.email).lower()
+    code = request_registration_code(db, data)
+    background_tasks.add_task(send_verification_code_background, email, code, "register")
+    return VerificationSentResponse(
+        detail=f"Mã xác thực đã được gửi tới {email}.",
+        email=email,
+        expires_in_minutes=CODE_TTL_MINUTES,
+        resend_after_seconds=RESEND_COOLDOWN_SECONDS,
+    )
+
+
+@router.post(
+    "/register/verify",
     response_model=UserResponse,
     status_code=201,
-    responses={409: {"model": DetailResponse}},
+    responses={400: {"model": DetailResponse}, 409: {"model": DetailResponse}},
 )
-def register(data: RegisterRequest, db: DbSession):
-    user = create_user(db, data)
+def register_verify(data: VerifyEmailRequest, db: DbSession):
+    """Xác nhận mã 6 số và tạo tài khoản khách hàng."""
+    user = verify_registration(db, str(data.email), data.code)
     resp = UserResponse.model_validate(user)
-    resp.is_subscribed_newsletter = bool(getattr(data, "is_subscribed_newsletter", False))
+    resp.is_subscribed_newsletter = (
+        db.scalar(
+            select(NewsletterSubscriber.id).where(NewsletterSubscriber.email == user.email.lower())
+        )
+        is not None
+    )
     return resp
+
+
+@router.post(
+    "/password/forgot",
+    response_model=VerificationSentResponse,
+    responses={429: {"model": DetailResponse}},
+)
+def password_forgot(data: PasswordForgotRequest, background_tasks: BackgroundTasks, db: DbSession):
+    """Gửi mã đặt lại mật khẩu; luôn trả cùng một thông báo để không lộ email tồn tại."""
+    email = str(data.email).lower()
+    code = request_password_reset_code(db, email)
+    if code is not None:
+        background_tasks.add_task(send_verification_code_background, email, code, "reset")
+    return VerificationSentResponse(
+        detail="Nếu email tồn tại trong hệ thống, mã xác thực đã được gửi.",
+        email=email,
+        expires_in_minutes=CODE_TTL_MINUTES,
+        resend_after_seconds=RESEND_COOLDOWN_SECONDS,
+    )
+
+
+@router.post(
+    "/password/reset",
+    response_model=DetailResponse,
+    responses={400: {"model": DetailResponse}, 429: {"model": DetailResponse}},
+)
+def password_reset(data: PasswordResetRequest, db: DbSession):
+    """Đổi mật khẩu sau khi mã 6 số được xác nhận."""
+    reset_password(db, str(data.email), data.code, data.new_password.get_secret_value())
+    return DetailResponse(detail="Mật khẩu đã được đặt lại. Vui lòng đăng nhập.")
 
 
 @router.post("/login", response_model=UserResponse)
@@ -58,9 +125,7 @@ def login(data: LoginRequest, response: Response, db: DbSession):
     clear_cookie(response, CSRF_COOKIE)
     is_sub = (
         db.scalar(
-            select(NewsletterSubscriber.id).where(
-                NewsletterSubscriber.email == user.email.lower()
-            )
+            select(NewsletterSubscriber.id).where(NewsletterSubscriber.email == user.email.lower())
         )
         is not None
     )
@@ -83,9 +148,7 @@ def me(user: CurrentUser, response: Response, db: DbSession):
     response.headers["Cache-Control"] = "no-store"
     is_sub = (
         db.scalar(
-            select(NewsletterSubscriber.id).where(
-                NewsletterSubscriber.email == user.email.lower()
-            )
+            select(NewsletterSubscriber.id).where(NewsletterSubscriber.email == user.email.lower())
         )
         is not None
     )
@@ -129,11 +192,7 @@ def update_profile(
     db.refresh(user)
 
     is_sub = (
-        db.scalar(
-            select(NewsletterSubscriber.id).where(
-                NewsletterSubscriber.email == user_email
-            )
-        )
+        db.scalar(select(NewsletterSubscriber.id).where(NewsletterSubscriber.email == user_email))
         is not None
     )
     resp = UserResponse.model_validate(user)
@@ -240,4 +299,3 @@ def export_revenue_report(
             "Cache-Control": "no-cache",
         },
     )
-

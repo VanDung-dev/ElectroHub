@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 
 from app.core.deps import CurrentUser, DbSession, require_staff
 from app.schemas.auth import DetailResponse
 from app.schemas.cart import AdminOrderUpdate, OrderListResponse, OrderResponse
 from app.services import order_service
+from app.services.email_service import send_order_status_background
 
 router = APIRouter(
     prefix="/api/v1/admin/orders",
@@ -31,6 +32,27 @@ def list_orders(
 
 
 @router.patch("/{code}", response_model=OrderResponse)
-def update_status(code: str, data: AdminOrderUpdate, db: DbSession, user: CurrentUser):
+def update_status(
+    code: str,
+    data: AdminOrderUpdate,
+    background_tasks: BackgroundTasks,
+    db: DbSession,
+    user: CurrentUser,
+):
     """Đổi trạng thái đơn; hủy đơn sẽ hoàn kho, hoàn voucher và mở yêu cầu hoàn tiền."""
-    return order_service.update_order_status(db, code, data, user)
+    order = order_service.update_order_status(db, code, data, user)
+    email = order_service.get_order_owner_email(db, order.code)
+    if email:
+        background_tasks.add_task(
+            send_order_status_background,
+            email,
+            order.address.name,
+            order.code,
+            order.status,
+            order.total,
+            [
+                {"name": item.name, "qty": item.qty, "line_total": item.line_total}
+                for item in order.items
+            ],
+        )
+    return order
