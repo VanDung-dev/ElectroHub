@@ -41,6 +41,9 @@ def test_health_swagger_html_and_static(client):
         "/api/v1/payments/orders/{code}/sync",
         "/api/v1/auth/csrf",
         "/api/v1/auth/register",
+        "/api/v1/auth/register/verify",
+        "/api/v1/auth/password/forgot",
+        "/api/v1/auth/password/reset",
         "/api/v1/auth/login",
         "/api/v1/auth/logout",
         "/api/v1/auth/me",
@@ -61,7 +64,13 @@ def test_health_swagger_html_and_static(client):
     assert schema["paths"]["/api/v1/auth/login"]["post"]["responses"]["422"]["content"][
         "application/json"
     ]["schema"]["$ref"].endswith("DetailResponse")
-    for path in ["/", "/collections/all", "/account/login", "/account/register"]:
+    for path in [
+        "/",
+        "/collections/all",
+        "/account/login",
+        "/account/register",
+        "/account/forgot-password",
+    ]:
         response = client.get(path)
         assert response.status_code == 200
         assert response.headers["content-type"].startswith("text/html")

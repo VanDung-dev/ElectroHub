@@ -147,7 +147,20 @@ python -m pytest -v
 
 ---
 
-## ⚙️ 7. Các lệnh CLI Tiện ích
+## ⚙️ 7. Xác thực email & thông báo đơn hàng
+
+Đăng ký tài khoản và quên mật khẩu đều dùng mã xác thực 6 số gửi qua email. Mã chỉ dùng một lần, hết hạn sau 10 phút, giới hạn 5 lần nhập sai và có thời gian chờ 30 giây giữa hai lần gửi.
+
+Khi chạy Docker, mọi email được giữ tại Mailpit thay vì gửi ra ngoài:
+
+- Hộp thư: http://localhost:8025
+- SMTP: `localhost:1025` (đã cấu hình sẵn trong `compose.yaml`)
+
+Mỗi khi nhân viên đổi trạng thái đơn (hoặc khách tự hủy đơn), hệ thống gửi email cập nhật kèm liên kết theo dõi đơn hàng. Nếu chưa cấu hình SMTP, hệ thống chỉ ghi log và bỏ qua việc gửi.
+
+---
+
+## ⚙️ 8. Các lệnh CLI Tiện ích
 
 ```bash
 # Tạo tài khoản quản trị mới

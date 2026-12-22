@@ -219,7 +219,13 @@ def test_robots_txt(client):
 
 def test_private_pages_are_noindex(client):
     # Pages that require a session answer 401, so only anonymous ones are checked here.
-    for path in ("/cart", "/checkout", "/account/login", "/account/register"):
+    for path in (
+        "/cart",
+        "/checkout",
+        "/account/login",
+        "/account/register",
+        "/account/forgot-password",
+    ):
         assert meta(client.get(path).text, "robots") == "noindex,follow", path
     for path in ("/", "/collections/all"):
         assert meta(client.get(path).text, "robots") == "index,follow", path

@@ -1,0 +1,15 @@
+{% extends "emails/base_email.html" %}
+
+{% block content %}
+<h1 style="font-size: 22px; color: #12372a; margin-top: 0; margin-bottom: 16px;">{{ heading }}</h1>
+<p style="font-size: 15px; color: #333333; margin-bottom: 16px;">{{ intro }}</p>
+
+<div style="background: #f4f7f5; border: 2px dashed #12372a; border-radius: 8px; padding: 20px; text-align: center; margin: 24px 0;">
+  <p style="margin: 0 0 8px 0; font-size: 13px; color: #627264; text-transform: uppercase; font-weight: 700; letter-spacing: 0.08em;">Mã xác thực của bạn</p>
+  <div style="font-size: 34px; font-weight: 800; letter-spacing: 10px; color: #12372a; padding: 8px 0;">{{ code }}</div>
+  <p style="margin: 8px 0 0 0; font-size: 13px; color: #627264;">Mã có hiệu lực trong {{ expires_minutes }} phút và chỉ dùng được một lần.</p>
+</div>
+
+<p style="font-size: 14px; color: #333333; margin-bottom: 8px;">{{ note }}</p>
+<p style="font-size: 13px; color: #8a9a92; margin: 0;">Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email và đổi mật khẩu nếu cần.</p>
+{% endblock %}

@@ -1,7 +1,7 @@
 from typing import Annotated
 
 import jwt
-from fastapi import APIRouter, Depends, Query, Security
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Security
 from fastapi.security import APIKeyCookie
 
 from app.core.deps import CurrentUser, DbSession
@@ -15,6 +15,7 @@ from app.schemas.cart import (
     OrderResponse,
 )
 from app.services import order_service
+from app.services.email_service import send_order_status_background
 
 router = APIRouter(
     prefix="/api/v1/orders",
@@ -78,8 +79,24 @@ def track_order(
 def cancel_order(
     code: str,
     user: CurrentUser,
+    background_tasks: BackgroundTasks,
     db: DbSession,
     data: CancelOrderRequest | None = None,
 ):
     """Khách hủy đơn của mình; hoàn kho ngay và mở yêu cầu hoàn tiền 72h nếu đã trả."""
-    return order_service.cancel_order(db, code, user, data.reason if data else None)
+    order = order_service.cancel_order(db, code, user, data.reason if data else None)
+    email = order_service.get_order_owner_email(db, order.code)
+    if email:
+        background_tasks.add_task(
+            send_order_status_background,
+            email,
+            order.address.name,
+            order.code,
+            order.status,
+            order.total,
+            [
+                {"name": item.name, "qty": item.qty, "line_total": item.line_total}
+                for item in order.items
+            ],
+        )
+    return order

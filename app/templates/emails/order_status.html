@@ -1,0 +1,26 @@
+{% extends "emails/base_email.html" %}
+
+{% block content %}
+<p style="margin: 0 0 6px 0; font-size: 13px; color: #627264; text-transform: uppercase; font-weight: 700; letter-spacing: 0.08em;">Cập nhật đơn hàng</p>
+<h1 style="font-size: 22px; color: #12372a; margin-top: 0; margin-bottom: 16px;">{{ heading }}</h1>
+<p style="font-size: 15px; color: #333333; margin-bottom: 18px;">Xin chào {{ customer_name }}, trạng thái đơn <strong>{{ code }}</strong> vừa được cập nhật.</p>
+
+<div style="background: #f4f7f5; border: 1px solid #d8e2dc; border-radius: 8px; padding: 18px 20px; margin-bottom: 20px;">
+  <p style="margin: 0 0 8px 0; font-size: 14px; color: #627264;">Trạng thái hiện tại</p>
+  <p style="margin: 0 0 12px 0; font-size: 20px; font-weight: 700; color: #12372a;">{{ status_label }}</p>
+  <p style="margin: 0; font-size: 15px; color: #333333;"><strong>Tổng thanh toán:</strong> {{ total }}</p>
+</div>
+
+<div style="margin-bottom: 20px;">
+  <p style="margin: 0 0 8px 0; font-size: 15px; font-weight: 600; color: #12372a;">Sản phẩm trong đơn</p>
+  {% for item in items %}
+  <p style="margin: 0 0 6px 0; font-size: 14px; color: #333333;">{{ item.name }} × {{ item.qty }} — {{ item.line_total }}</p>
+  {% endfor %}
+</div>
+
+<div style="text-align: center; margin-top: 8px;">
+  <a href="{{ tracking_url }}" class="email-btn">Theo dõi đơn hàng →</a>
+</div>
+
+<p style="font-size: 13px; color: #627264; margin: 12px 0 0 0; text-align: center;">{{ note }}</p>
+{% endblock %}

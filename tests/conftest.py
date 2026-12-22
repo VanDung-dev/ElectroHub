@@ -45,15 +45,41 @@ def csrf_headers(client):
     return {"X-CSRF-Token": response.json()["csrf_token"]}
 
 
+_verification_codes: dict[tuple[str, str], str] = {}
+
+
+@pytest.fixture(autouse=True)
+def capture_verification_codes(monkeypatch):
+    from app.routers import auth as auth_router
+
+    _verification_codes.clear()
+
+    def fake_send(email: str, code: str, purpose: str) -> None:
+        _verification_codes[(email.lower(), purpose)] = code
+
+    monkeypatch.setattr(auth_router, "send_verification_code_background", fake_send)
+    yield
+
+
+def latest_code(email: str, purpose: str = "register") -> str:
+    code = _verification_codes.get((email.lower(), purpose))
+    assert code, f"no {purpose} verification code was dispatched to {email}"
+    return code
+
+
 def register(client, **overrides):
+    payload = {
+        "email": "customer@example.com",
+        "password": "ExamplePassword123!",
+        "name": "Nguyễn Lê Văn Dũng",
+        **overrides,
+    }
+    response = client.post("/api/v1/auth/register", json=payload, headers=csrf_headers(client))
+    if response.status_code != 202:
+        return response
     return client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": "customer@example.com",
-            "password": "ExamplePassword123!",
-            "name": "Nguyễn Lê Văn Dũng",
-            **overrides,
-        },
+        "/api/v1/auth/register/verify",
+        json={"email": payload["email"], "code": latest_code(payload["email"])},
         headers=csrf_headers(client),
     )
 

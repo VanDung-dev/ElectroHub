@@ -391,9 +391,7 @@ def test_profile_marketing_newsletter_toggle(client, database):
     # Verify in DB
     with Session(database) as db:
         sub = db.scalar(
-            select(NewsletterSubscriber).where(
-                NewsletterSubscriber.email == "mkt_user@example.com"
-            )
+            select(NewsletterSubscriber).where(NewsletterSubscriber.email == "mkt_user@example.com")
         )
         assert sub is not None
 
@@ -412,9 +410,7 @@ def test_profile_marketing_newsletter_toggle(client, database):
     # Verify removed in DB
     with Session(database) as db:
         sub = db.scalar(
-            select(NewsletterSubscriber).where(
-                NewsletterSubscriber.email == "mkt_user@example.com"
-            )
+            select(NewsletterSubscriber).where(NewsletterSubscriber.email == "mkt_user@example.com")
         )
         assert sub is None
 
@@ -427,15 +423,8 @@ def test_register_with_newsletter_subscription(client, database):
     assert "Đăng ký nhận email marketing" in res_page.text
 
     # 2. Register with is_subscribed_newsletter = True
-    res_reg = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": "optin_user@example.com",
-            "password": "ExamplePassword123!",
-            "name": "Opt-in User",
-            "is_subscribed_newsletter": True,
-        },
-        headers=csrf_headers(client),
+    res_reg = register(
+        client, email="optin_user@example.com", name="Opt-in User", is_subscribed_newsletter=True
     )
     assert res_reg.status_code == 201
     assert res_reg.json()["is_subscribed_newsletter"] is True

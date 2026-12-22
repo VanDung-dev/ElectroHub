@@ -31,10 +31,18 @@ Khi cấu hình `PAYMENT_MODE=sandbox`, bạn có thể dùng các thông tin th
 - **Ngày phát hành**: `07/15`
 - **Mã OTP**: `123456`
 
-### B. Cổng thanh toán PayPal (Thẻ VISA quốc tế):
-- **Số thẻ VISA ảo**: `4005519200000004`
-- **Ngày hết hạn**: Bất kỳ tháng/năm nào trong tương lai (ví dụ: `12/28`)
-- **Mã CVV**: `123`
+### B. Cổng thanh toán PayPal (Sandbox):
+
+> ⚠️ **Quan trọng:** PayPal sandbox hiện có thể từ chối thẻ test tĩnh (`INSTRUMENT_DECLINED`) khi tài khoản business sandbox đặt ở Việt Nam. Cách ổn định nhất để demo là đăng nhập bằng **tài khoản PayPal Personal sandbox** có sẵn số dư.
+
+**Cách 1 — Tài khoản PayPal Personal sandbox (khuyến nghị):**
+- **Email**: `sb-mbwzv53592752@personal.example.com`
+- **Password**: `p+#UJc=2`
+
+**Cách 2 — Thẻ test (nếu tài khoản sandbox hỗ trợ):**
+- **Số thẻ VISA ảo**: `4297729711466670`
+- **Ngày hết hạn**: `11/31`
+- **Mã CVV**: `Bất kỳ`
 
 *(Lưu ý: Ở chế độ mặc định `PAYMENT_MODE=mock`, trang `/payments/{code}` có sẵn 2 nút bấm **"Mô phỏng Thanh toán Thành công"** và **"Mô phỏng Thất bại"**, không cần nhập thẻ).*
 
@@ -73,6 +81,7 @@ sequenceDiagram
    - Nhập mã voucher: **`WELCOME10`** để được giảm ngay 10%.
    - Bấm **"Tiến hành Đặt hàng"**.
 7. Điền thông tin giao hàng và chọn phương thức thanh toán (Mock / VNPAY / PayPal).
+   - Với PayPal ở chế độ sandbox: đăng nhập bằng tài khoản PayPal Personal sandbox (xem mục 2B) rồi bấm thanh toán.
 8. Tại trang thanh toán [`/payments/{code}`](http://localhost:8000):
    - Bấm **"Mô phỏng Thanh toán Thành công"**.
    - Trạng thái đơn đổi thành `confirmed`.
